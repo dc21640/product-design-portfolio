@@ -1,4 +1,12 @@
+import cat from "@/public/demo-media/photo-cat.jpg";
+import rocket from "@/public/demo-media/photo-rocket.jpg";
+import astronaut from "@/public/demo-media/photo-astronaut.jpg";
+import camera from "@/public/demo-media/photo-camera.jpg";
+import posterFour from "@/public/demo-media/poster-04.jpg";
+import coffee from "@/public/demo-media/photo-coffee.jpg";
+import posterTwo from "@/public/demo-media/poster-02.jpg";
 import Link from "next/link";
+import Image from "next/image";
 import type { Project } from "@/lib/site";
 import { ArrowUpRight } from "./icons";
 
@@ -39,9 +47,9 @@ export function MusePreview({large=false}:{large?:boolean}) {
     <div className="muse-cover-gallery" aria-hidden="true">
       <div className="muse-cover-canvas">
         <span className="muse-cover-canvas-top">BOARD <span>THE COLOUR STUDY</span></span>
-        <div className="muse-cover-pin muse-cover-pin-one"><img src="/demo-media/poster-02.jpg" alt=""/><small>AFTER LIGHT</small></div>
-        <div className="muse-cover-pin muse-cover-pin-two"><img src="/demo-media/photo-coffee.jpg" alt=""/><small>THE EVERYDAY</small></div>
-        <div className="muse-cover-pin muse-cover-pin-three"><img src="/demo-media/poster-04.jpg" alt=""/><small>FORM & FEELING</small></div>
+        <div className="muse-cover-pin muse-cover-pin-one"><Image src={posterTwo} alt="" sizes="(max-width: 620px) 45vw, 300px"/><small>AFTER LIGHT</small></div>
+        <div className="muse-cover-pin muse-cover-pin-two"><Image src={coffee} alt="" sizes="(max-width: 620px) 45vw, 300px"/><small>THE EVERYDAY</small></div>
+        <div className="muse-cover-pin muse-cover-pin-three"><Image src={posterFour} alt="" sizes="(max-width: 620px) 45vw, 300px"/><small>FORM & FEELING</small></div>
         <span className="muse-cover-note">A little less scrolling.<br/>A little more making.</span>
       </div>
     </div>
@@ -60,8 +68,8 @@ export function ExposurePreview({large=false}:{large?:boolean}) {
     <div className="exposure-cover-stage" aria-hidden="true">
       <div className="exposure-cover-editor">
         <div className="exposure-cover-toolbar"><span>◧ &nbsp; CONTACT SHEET</span><span>12 IMAGES / 4 PICKS</span></div>
-        <div className="exposure-cover-hero"><img src="/demo-media/photo-camera.jpg" alt=""/><span>SELECTED FRAME</span></div>
-        <div className="exposure-cover-strip"><div><img src="/demo-media/photo-astronaut.jpg" alt=""/></div><div><img src="/demo-media/photo-coffee.jpg" alt=""/></div><div><img src="/demo-media/photo-rocket.jpg" alt=""/></div><div><img src="/demo-media/photo-cat.jpg" alt=""/></div></div>
+        <div className="exposure-cover-hero"><Image src={camera} alt="" sizes="(max-width: 620px) 45vw, 300px"/><span>SELECTED FRAME</span></div>
+        <div className="exposure-cover-strip"><div><Image src={astronaut} alt="" sizes="(max-width: 620px) 45vw, 300px"/></div><div><Image src={coffee} alt="" sizes="(max-width: 620px) 45vw, 300px"/></div><div><Image src={rocket} alt="" sizes="(max-width: 620px) 45vw, 300px"/></div><div><Image src={cat} alt="" sizes="(max-width: 620px) 45vw, 300px"/></div></div>
       </div>
       <span className="exposure-cover-sticker">THE FINAL FOUR <span>↗</span></span>
     </div>
@@ -79,12 +87,12 @@ export function ProjectPreview({ slug, large = false }: { slug: Project["slug"];
 }
 
 export function ProjectCard({ project }: { project: Project }) {
-  return <article id={`project-${project.slug}`} className="featured-project">
+  return <article id={`project-${project.slug}`} className={`featured-project project-theme-${project.slug}`} aria-labelledby={`title-${project.slug}`}>
     <Link href={`/projects/${project.slug}`} className="featured-project-visual" aria-label={`View ${project.title} project case study`}><ProjectPreview slug={project.slug}/></Link>
     <div className="featured-project-info">
       <div className="project-topline"><span>{project.category}</span><span>{project.year}</span></div>
-      <div><p className="project-status"><span className="status-mark" aria-hidden="true"/> IN PROGRESS</p><h3>{project.title}</h3><p className="project-headline">{project.headline}</p><p className="project-summary">{project.summary}</p></div>
-      <div className="project-actions"><Link className="project-link" href={`/projects/${project.slug}`}>Read case study <ArrowUpRight size={19}/></Link><Link className="project-demo-link" href={`/lab/${project.slug}`}>Launch app <ArrowUpRight size={17}/></Link></div>
+      <div><p className="project-status"><span className="status-mark" aria-hidden="true"/> IN PROGRESS</p><h3 id={`title-${project.slug}`}>{project.title}</h3><p className="project-headline">{project.headline}</p><p className="project-summary">{project.summary}</p></div>
+      <div className="project-actions"><Link className="project-link" href={`/projects/${project.slug}`} aria-label={`View case study: ${project.title}`}>View case study <ArrowUpRight size={19}/></Link><Link className="project-demo-link" href={`/lab/${project.slug}`} aria-label={`Try app: ${project.title}`}>Try app <ArrowUpRight size={17}/></Link></div>
     </div>
   </article>;
 }

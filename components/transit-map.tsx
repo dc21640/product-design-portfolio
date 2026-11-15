@@ -82,7 +82,7 @@ export function TransitMap(){
     void import('leaflet').then(L=>{
       if(!mounted||!div.current)return;
       leaflet.current=L;
-      const m=L.map(div.current,{zoomControl:false,scrollWheelZoom:false,keyboard:true,preferCanvas:true}).setView(MAP_CENTER,13);
+      const m=L.map(div.current,{zoomControl:false,scrollWheelZoom:false,zoomAnimation:!window.matchMedia('(prefers-reduced-motion: reduce)').matches,keyboard:true,preferCanvas:true}).setView(MAP_CENTER,13);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
         attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
         maxZoom:19,subdomains:[],
@@ -123,10 +123,10 @@ export function TransitMap(){
   useEffect(()=>{
     const L=leaflet.current,m=map.current;
     if(!L||!m||!data)return;
-    if(routeId==='all'){m.setView(MAP_CENTER,13,{animate:true});return;}
+    if(routeId==='all'){m.setView(MAP_CENTER,13,{animate:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});return;}
     const r=routeIndex.get(routeId);if(!r)return;
     const pts=r.shape.length?r.shape:r.stopIds.map(id=>stopIndex.get(id)).filter((x):x is MapStop=>!!x).map(s=>[s.lat,s.lon] as [number,number]);
-    if(pts.length)m.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:14,animate:true});
+    if(pts.length)m.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:14,animate:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});
   },[routeId,data,routeIndex,stopIndex,mapReady]);
 
   useEffect(()=>{
@@ -143,7 +143,7 @@ export function TransitMap(){
     if(p.length)m.fitBounds(L.latLngBounds(p),{padding:[40,40],maxZoom:14});
   },[chosen,stopIndex,mapReady]);
 
-  function focusStop(stop:MapStop){setSelectedStop(stop.id);map.current?.setView([stop.lat,stop.lon],16,{animate:true});}
+  function focusStop(stop:MapStop){setSelectedStop(stop.id);map.current?.setView([stop.lat,stop.lon],16,{animate:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});}
   function chooseStop(id:string,which:'from'|'to'){if(which==='from')setFrom(id);else setTo(id);setPlan(null);setPlanError('');}
   async function searchTrip(e:FormEvent){e.preventDefault();setPlanError('');setPlan(null);
     if(!from||!to||!date||!time){setPlanError('Select a start, destination, date and time.');return;}
@@ -164,14 +164,14 @@ export function TransitMap(){
       if(distanceKm(here,{lat:MAP_CENTER[0],lon:MAP_CENTER[1]})>18){setLocationError('You appear to be outside the Blacksburg map area.');return;}
       const L=leaflet.current,layer=locationLayer.current;layer?.clearLayers();
       if(L&&layer)L.circleMarker([here.lat,here.lon],{radius:8,color:'#fff',weight:3,fillColor:'#315dbe',fillOpacity:1}).bindTooltip('Your approximate position').addTo(layer);
-      map.current?.setView([here.lat,here.lon],15,{animate:true});
+      map.current?.setView([here.lat,here.lon],15,{animate:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});
       const nearest=[...stops].sort((a,b)=>distanceKm(here,a)-distanceKm(here,b))[0];
       if(nearest)setSelectedStop(nearest.id);
     },()=>{setLocating(false);setLocationError('Location permission was not granted. You can still search stops manually.');},{enableHighAccuracy:false,timeout:10000,maximumAge:30000});
   }
   const topRoutes=routeId==='all'?routes:routes.filter(r=>r.id===routeId);
   return <section className="tf-app" aria-label="Interactive Blacksburg bus map">
-    <header className="tf-head"><div><div className="tf-kicker">TRANSITFLOW / BLACKSBURG, VA</div><h2>Move through town, <em>with clarity.</em></h2><p>Real bus stops, published route shapes, and timetable-based trips. Made for Blacksburg, built around the details.</p></div><div className="tf-feed-pill"><span className={problem?'tf-offline':'tf-online'}/>{loading?'Loading network':problem?'Feed temporarily unavailable':'Published GTFS data'}</div></header>
+    <header className="tf-head"><div><div className="tf-kicker">TRANSITFLOW / BLACKSBURG, VA</div><h2>Move through town, <em>with clarity.</em></h2><p>Real bus stops, published route shapes, and timetable-based trips. Made for Blacksburg, built around the details.</p></div><div className="tf-feed-pill" role="status"><span className={problem?'tf-offline':'tf-online'}/>{loading?'Loading network':problem?'Feed temporarily unavailable':'Published GTFS data'}</div></header>
     <div className="tf-legend"><span><i className="tf-legend-dot"/> Published route and stop data</span><span><ClockIcon/> Schedules, not live arrivals</span><a href={BT_SCHEDULES} target="_blank" rel="noopener noreferrer">Official BT schedules ↗</a></div>
     <div className="tf-layout">
       <div className="tf-side">
@@ -200,7 +200,7 @@ export function TransitMap(){
       <div className="tf-map-column"><div className="tf-map-top"><div><span>BLACKSBURG, VIRGINIA</span><strong>{chosen?'Your selected journey':activeRoute?`${activeRoute.shortName} · ${activeRoute.name}`:'Explore the network'}</strong></div><button type="button" onClick={locate} disabled={locating} title="Find nearby bus stops">{locating?'Locating…':'◎ Near me'}</button></div>
         {selected&&<div className="tf-map-stop-card" aria-live="polite"><strong>{selected.name}</strong><div><button type="button" onClick={()=>chooseStop(selected.id,'from')}>Start here</button><button type="button" onClick={()=>chooseStop(selected.id,'to')}>Go here</button></div></div>}
         <div className="tf-geographic-map" ref={div} role="region" aria-label="Interactive OpenStreetMap showing Blacksburg Transit routes and bus stops. Use the stop search and selection controls to access stops without the map."/>
-        {!data&&<div className="tf-map-overlay"><div>{loading?<><strong>Loading the Blacksburg network</strong><p>Reading official routes and stops…</p></>:<><strong>Couldn’t load published bus data</strong><p>{problem}</p><button type="button" onClick={()=>void reload()}>Try again</button><a href={BT_SCHEDULES} target="_blank" rel="noopener noreferrer">Open official schedule ↗</a></>}</div></div>}
+        {!data&&<div className="tf-map-overlay" role="status"><div>{loading?<><strong>Loading the Blacksburg network</strong><p>Reading official routes and stops…</p></>:<><strong>Couldn’t load published bus data</strong><p>{problem}</p><button type="button" onClick={()=>void reload()}>Try again</button><a href={BT_SCHEDULES} target="_blank" rel="noopener noreferrer">Open official schedule ↗</a></>}</div></div>}
         {locationError&&<p className="tf-location-error" role="status">{locationError}</p>}
         <div className="tf-map-bottom"><span>Drag to pan · Use + / − to zoom · Select a stop to see details</span><button type="button" onClick={()=>{setRouteId('all');setSelectedStop(null);map.current?.setView(MAP_CENTER,13);}}>Reset view</button></div>
         <div className="tf-route-strip"><strong>Route key</strong><div>{topRoutes.slice(0,allStops?24:6).map(r=><button type="button" key={r.id} className="tf-chip" onClick={()=>setRouteId(r.id)}><i style={{background:r.color}}/>{r.shortName}</button>)}</div>{routeId==='all'&&routes.length>6&&<button className="tf-more" onClick={()=>setAllStops(!allStops)} type="button">{allStops?'Show fewer':'Show all routes'}</button>}</div>

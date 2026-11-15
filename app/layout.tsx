@@ -6,6 +6,7 @@ import "./globals.css";
 import "./creative-polish.css";
 import "./interview-ready.css";
 import "./hero-refinement.css";
+import "./portfolio-interactions.css";
 import "leaflet/dist/leaflet.css";
 
 export const metadata: Metadata = {

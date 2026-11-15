@@ -44,7 +44,7 @@ export default function Home() {
         </nav>
       </section>
 
-      <section className="work-section" id="work" aria-labelledby="work-title">
+      <section className="work-section" id="work" tabIndex={-1} aria-labelledby="work-title">
         <div className="shell">
           <div className="section-intro">
             <div><p className="kicker">SELECTED WORK</p><h2 id="work-title">Four projects. Four perspectives<span className="title-stop">.</span></h2></div>

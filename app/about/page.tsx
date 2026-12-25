@@ -11,13 +11,13 @@ export default function About() {
       <div className="about-heading"><p className="kicker">ABOUT / DAVEN CORRIELUS</p><h1>Engineer by training.<br/><em>Designer by curiosity.</em></h1></div>
       <div className="about-copy">
         <p className="about-lead">I like finding the simple idea inside a complicated problem.</p>
-        <p>I'm studying Industrial & Systems Engineering with a minor in Computer Science at Virginia Tech. My academic work has shaped how I think about constraints, systems, and the people who use them.</p>
-        <p>Photography sharpened my eye for composition and storytelling. Product design brings those interests together: understanding what matters to people, making deliberate interface decisions, and building something you can actually try.</p>
-        <p>I'm currently developing four independent projects: Clarity AI for trustworthy AI research, TransitFlow for clearer transit journeys, Muse for visual discovery and moodboards, and Exposure for photo review and delivery. They're works in progress, with interactive prototypes and testing still ahead.</p>
+        <p>I’m studying Industrial Engineering with a minor in Computer Science at Virginia Tech. Engineering teaches me to work through constraints and understand how a system fits together. Computer science gives me the tools to turn design decisions into working products.</p>
+        <p>As a professional photographer, I pay attention to what people notice, how they respond, and the story a frame tells. Composition and visual hierarchy guide the eye; timing and context shape how an image feels. I bring that same care to interfaces, thinking about what someone needs to see and do next.</p>
+        <p>Product design brings those perspectives together. I enjoy making complex workflows feel clear, then building prototypes to explore whether the interactions hold up in practice. My current independent projects span research, transit, creative exploration, and photography—everyday problems I want to understand better.</p>
         <div className="about-info">
           <div><span>EDUCATION</span><strong>Virginia Tech</strong><p>B.S. Industrial & Systems Engineering; Computer Science minor · Expected May 2028</p></div>
           <div><span>INTERESTS</span><strong>AI products, information design, mobility</strong><p>Plus photography and tools that make creative work easier.</p></div>
-          <div><span>OPPORTUNITIES</span><strong>Summer 2027</strong><p>Product design and design engineering internships.</p></div>
+          <div><span>OPPORTUNITIES</span><strong>Summer 2027</strong><p>Product Design, UX Design, and Design Engineering internships.</p></div>
         </div>
         <div className="about-actions"><a className="button-primary" href={site.resumeUrl} target="_blank" rel="noopener noreferrer">Read my résumé <ArrowUpRight size={17}/></a><a className="button-text" href={`mailto:${site.email}`}>Get in touch <ArrowUpRight size={17}/></a></div>
       </div>

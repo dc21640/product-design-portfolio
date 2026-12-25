@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ProjectCard } from "@/components/project-preview";
-import { ArrowRight, ArrowUpRight } from "@/components/icons";
-import { projects, site } from "@/lib/site";
+import { ArrowUpRight } from "@/components/icons";
+import { projects } from "@/lib/site";
 
 // Four real portfolio projects, including Muse. Each shortcut links to its card
 // and each card links to both the case study and the working app.
@@ -9,26 +9,15 @@ export default function Home() {
   return (
     <main id="main">
       <section className="home-hero refined-hero shell" aria-labelledby="home-title">
-        <div className="refined-hero-meta">
-          <p className="refined-eyebrow"><span className="refined-eyebrow-mark" aria-hidden="true"/> DAVEN CORRIELUS <span className="refined-slash" aria-hidden="true">/</span> PRODUCT DESIGN</p>
-          <p className="refined-hero-location">Virginia Tech · Blacksburg, Virginia</p>
-        </div>
-
+        <p className="refined-availability"><span className="refined-availability-dot" aria-hidden="true"/> Open to Summer 2027 internships.</p>
         <div className="refined-hero-grid">
           <div className="refined-hero-primary">
-            <h1 id="home-title"><span>Designing for people.</span><span>Building with <span className="refined-accent">purpose.</span></span></h1>
-            <p className="refined-hero-description">I’m Daven, an engineering student and independent product designer. I turn complex ideas into clear, practical digital experiences—from early concepts to working prototypes.</p>
-            <div className="refined-hero-actions">
-              <Link className="button-primary" href="#work">Explore projects <ArrowRight size={17}/></Link>
-              <a className="button-text" href={site.resumeUrl} target="_blank" rel="noopener noreferrer">View résumé <ArrowUpRight size={17}/></a>
-            </div>
+            <h1 id="home-title">Product designer<br/>who <em>builds.</em></h1>
           </div>
-          <aside className="refined-hero-aside" aria-label="Design focus and availability">
-            <p className="refined-aside-label">MY PRACTICE</p>
-            <p className="refined-aside-heading">Thoughtful interfaces for complicated everyday problems.</p>
-            <p className="refined-aside-detail">Research, interaction design, and front-end engineering—brought together in products you can actually try.</p>
-            <div className="refined-availability"><span className="refined-availability-dot" aria-hidden="true"/> Open to Summer 2027 internships</div>
-          </aside>
+          <div className="refined-hero-introduction">
+            <p className="refined-hero-description">I’m Daven Corrielus, an Industrial Engineering student with a minor in Computer Science at Virginia Tech. I design and build digital products that solve everyday problems, drawing on my background in engineering, technology, and photography.</p>
+            <Link className="inline-link" href="/about">More about me <ArrowUpRight size={18}/></Link>
+          </div>
         </div>
 
         <nav className="refined-project-index" aria-label="Jump to a featured project">
@@ -46,10 +35,7 @@ export default function Home() {
 
       <section className="work-section" id="work" tabIndex={-1} aria-labelledby="work-title">
         <div className="shell">
-          <div className="section-intro">
-            <div><p className="kicker">SELECTED WORK</p><h2 id="work-title">Four projects. Four perspectives<span className="title-stop">.</span></h2></div>
-            <p>AI research, transit navigation, visual discovery, and professional photography. Open a case study or try the real prototype.</p>
-          </div>
+          <div className="section-intro"><h2 id="work-title">Selected work</h2><p>Independent projects, designed and built.</p></div>
           <div className="featured-projects">
             {projects.map(project => <ProjectCard key={project.slug} project={project}/>)}
           </div>
@@ -57,10 +43,6 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="about-teaser shell" aria-labelledby="approach-title">
-        <div className="about-teaser-title"><p className="kicker">HOW I WORK</p><h2 id="approach-title">Curiosity meets<br/><em>structure.</em></h2></div>
-        <div className="about-teaser-copy"><p>I study Industrial &amp; Systems Engineering with a minor in Computer Science at Virginia Tech. I’m interested in the space where technical complexity becomes understandable, useful experiences.</p><p>My process starts with the problem, continues through thoughtful prototypes, and improves through observation and feedback.</p><Link href="/about" className="inline-link">More about me <ArrowUpRight size={18}/></Link></div>
-      </section>
     </main>
   );
 }

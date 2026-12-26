@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ProjectCard } from "@/components/project-preview";
-import { ArrowUpRight } from "@/components/icons";
+import { ArrowRight, ArrowUpRight } from "@/components/icons";
 import { projects } from "@/lib/site";
 
 // Four real portfolio projects, including Muse. Each shortcut links to its card
@@ -12,16 +12,19 @@ export default function Home() {
         <p className="refined-availability"><span className="refined-availability-dot" aria-hidden="true"/> Open to Summer 2027 internships.</p>
         <div className="refined-hero-grid">
           <div className="refined-hero-primary">
-            <h1 id="home-title">Product designer<br/>who <em>builds.</em></h1>
+            <h1 id="home-title">Product designer for <em>clearer workflows.</em></h1>
           </div>
           <div className="refined-hero-introduction">
-            <p className="refined-hero-description">I’m Daven Corrielus, an Industrial Engineering student with a minor in Computer Science at Virginia Tech. I design and build digital products that solve everyday problems, drawing on my background in engineering, technology, and photography.</p>
-            <Link className="inline-link" href="/about">More about me <ArrowUpRight size={18}/></Link>
+            <p className="refined-hero-description">I’m Daven, an Industrial Engineering student at Virginia Tech with a minor in Computer Science. I design digital products and build working prototypes for research, transit, and creative work.</p>
+            <div className="refined-hero-actions">
+              <Link className="button-primary" href="#work">View selected work <ArrowRight size={18}/></Link>
+              <Link className="inline-link" href="/about">More about me <ArrowUpRight size={18}/></Link>
+            </div>
           </div>
         </div>
 
         <nav className="refined-project-index" aria-label="Jump to a featured project">
-          <span className="refined-index-title">Explore the work <span aria-hidden="true">↓</span></span>
+          <span className="refined-index-title">Jump to a project <span aria-hidden="true">↓</span></span>
           <div className="refined-index-links">
             {projects.map((project) => (
               <a key={project.slug} href={`#project-${project.slug}`}>

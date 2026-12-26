@@ -1,14 +1,17 @@
 /* Portfolio introduction. Scoped to the home page; app identities stay intact. */
-.refined-hero { padding-block: clamp(32px, 4vw, 56px) 0; }
+.refined-hero { padding-block: clamp(32px, 3vw, 44px) 0; }
 .refined-availability { display:flex; align-items:center; gap:9px; margin:0; color:#315d46; font-size:13px; font-weight:600; line-height:1.5; }
 .refined-availability-dot { width:7px; height:7px; border-radius:50%; background:#39794f; flex:0 0 7px; }
-.refined-hero-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:clamp(32px,6vw,88px); align-items:center; margin-top:24px; }
+.refined-hero-grid { display:grid; grid-template-columns:minmax(0,1.18fr) minmax(0,1fr); gap:clamp(32px,5vw,72px); align-items:start; margin-top:24px; }
 .refined-hero-primary, .refined-hero-introduction { min-width:0; }
-.refined-hero h1 { margin:0; max-width:none; font-family:inherit; font-size:clamp(48px,5.6vw,80px); font-weight:720; line-height:1.04; letter-spacing:-.06em; color:#202520; }
+.refined-hero h1 { margin:0; max-width:660px; font-family:inherit; font-size:clamp(44px,4.9vw,68px); font-weight:700; line-height:1.08; letter-spacing:-.05em; color:#202520; }
 .refined-hero h1 em { font-family:Georgia,"Times New Roman",serif; font-style:italic; font-weight:400; letter-spacing:-.06em; color:#28543d; }
-.refined-hero-description { margin:0 0 20px; max-width:510px; color:#50574f; font-size:clamp(16px,1.3vw,18px); line-height:1.75; letter-spacing:-.012em; }
-.refined-hero-introduction .inline-link { font-size:14px; min-height:44px; }
-.refined-project-index { display:flex; align-items:center; gap:28px; margin-top:36px; min-height:68px; border-block:1px solid #dcded4; }
+.refined-hero-description { margin:0; max-width:510px; color:#50574f; font-size:clamp(16px,1.3vw,18px); line-height:1.7; letter-spacing:-.012em; }
+.refined-hero-actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px 24px; margin-top:24px; }
+.refined-hero-actions .button-primary { background:#28543d; border-color:#28543d; border-radius:4px; gap:12px; }
+.refined-hero-actions .button-primary:hover { background:#1c4333; border-color:#1c4333; }
+.refined-hero-actions .inline-link { font-size:14px; min-height:44px; }
+.refined-project-index { display:flex; align-items:center; gap:28px; margin-top:28px; min-height:68px; border-block:1px solid #dcded4; }
 .refined-index-title { flex:0 0 140px; font-size:12px; color:#555f53; font-weight:600; }
 .refined-index-title span { margin-left:6px; }
 .refined-index-links { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); width:100%; gap:8px; }
@@ -23,7 +26,7 @@
 .about-page .about-heading h1 { font-size:clamp(40px,4.3vw,62px); }
 @media (max-width:820px) {
   .refined-hero-grid { grid-template-columns:1fr; gap:24px; }
-  .refined-hero h1 { font-size:clamp(48px,8vw,66px); }
+  .refined-hero h1 { max-width:670px; font-size:clamp(44px,7vw,60px); }
   .refined-hero-description { max-width:630px; }
   .refined-project-index { gap:12px; margin-top:28px; }
   .refined-index-title { flex-basis:115px; }
@@ -31,8 +34,10 @@
 @media (max-width:620px) {
   .refined-hero { padding-top:28px; }
   .refined-hero-grid { margin-top:22px; }
-  .refined-hero h1 { font-size:clamp(40px,10.5vw,62px); }
-  .refined-hero-description { font-size:16px; margin-bottom:12px; }
+  .refined-hero h1 { font-size:clamp(38px,9.5vw,52px); }
+  .refined-hero-description { font-size:16px; }
+  .refined-hero-actions { margin-top:20px; gap:12px; }
+  .refined-hero-actions .button-primary { padding-inline:13px; }
   .refined-availability { font-size:12px; }
   .refined-project-index { display:block; padding-block:12px; }
   .refined-index-title { display:block; margin-bottom:6px; }

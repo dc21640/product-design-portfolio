@@ -1,4 +1,5 @@
-import Image from "next/image";
+import { ProductScreenshot } from "@/components/product-screenshot";
+import { productScreenshots } from "@/lib/product-screenshots";
 import Link from "next/link";
 import { ArrowUpRight } from "@/components/icons";
 import type { Project } from "@/lib/site";
@@ -11,8 +12,6 @@ const work: {
   audience: string;
   role: string;
   decision: string;
-  preview: string;
-  previewAlt: string;
 }[] = [
   {
     slug: "clarity-ai",
@@ -21,8 +20,6 @@ const work: {
     audience: "Students cross-checking research notes.",
     role: "Product & interaction design; frontend prototype.",
     decision: "Citations open the original source and highlight the supporting passage, keeping verification connected to the answer.",
-    preview: "clarity-ai-1440-answer.png",
-    previewAlt: "Clarity AI evidence-search answer beside its source library and highlighted supporting passage. Fictional sample notes.",
   },
   {
     slug: "transitflow",
@@ -31,8 +28,6 @@ const work: {
     audience: "Virginia Tech students planning trips around Blacksburg.",
     role: "Product design, information architecture & API implementation.",
     decision: "Route choices stay connected to the map, with times explicitly labeled scheduled rather than live.",
-    preview: "preview-transitflow-900.png",
-    previewAlt: "TransitFlow map and From/To trip planner displaying a clearly labeled synthetic sample scenario, not travel advice.",
   },
   {
     slug: "muse",
@@ -41,8 +36,6 @@ const work: {
     audience: "Designers and photographers gathering visual references.",
     role: "Product design, interaction systems & frontend engineering.",
     decision: "Saved images move into a canvas alongside notes, so collecting and arranging references form one workflow.",
-    preview: "preview-muse-900.png",
-    previewAlt: "Muse discovery feed with image search, category filters and complete visual references ready to save to boards.",
   },
   {
     slug: "exposure",
@@ -51,8 +44,6 @@ const work: {
     audience: "Photographers reviewing a shoot and preparing selects.",
     role: "Product & interaction design; frontend engineering.",
     decision: "Full-image review is separate from delivery; favorites define the selected set that can be downloaded.",
-    preview: "preview-exposure-900.png",
-    previewAlt: "Exposure charcoal photo library with full-frame street photographs, favorite controls and Library, Review and Delivery navigation. Third-party sample photography.",
   },
 ];
 
@@ -96,24 +87,14 @@ export function SelectedWork() {
                     </Link>
                   </div>
                 </div>
-                <Link
-                  className="work-card-visual"
-                  href={`/projects/${project.slug}`}
-                  aria-label={`Explore ${project.name} case study`}
-                >
+                <div className="work-card-visual">
                   <figure>
                     <div className="work-card-preview">
-                      <Image
-                        src={`/design-review/after/${project.preview}`}
-                        width={featured ? 1440 : 900}
-                        height={featured ? 900 : 600}
-                        sizes={featured ? "(max-width: 820px) 90vw, 720px" : "(max-width: 820px) 90vw, 600px"}
-                        alt={project.previewAlt}
-                      />
+                      <ProductScreenshot {...productScreenshots[project.slug]} caseStudyHref={`/projects/${project.slug}`} sizes={featured ? "(max-width: 820px) 90vw, 720px" : "(max-width: 820px) 90vw, 600px"}/>
                     </div>
                     <figcaption>{featured ? "Inspect the answer. Follow the citation. Check the passage." : `${project.name} · Working prototype`}<ArrowUpRight size={16} /></figcaption>
                   </figure>
-                </Link>
+                </div>
               </article>
             );
           })}

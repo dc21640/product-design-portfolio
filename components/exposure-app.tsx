@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import { zipSync, strToU8 } from 'fflate';
-import { Photo, seedPhotos, ReviewState } from '@/lib/creative-data';
+import { Photo, seedPhotos } from '@/lib/creative-data';
 import { deletePhoto, getPhoto, putPhoto } from '@/lib/photo-vault';
 
-type Mode='library'|'review'|'proofing';
+type Mode='library'|'review'|'delivery';
 type Filter='all'|'picked'|'unrated'|'approved'|'changes';
 const KEY='exposure-studio-v1';
 const id=()=>crypto.randomUUID?.()??`${Date.now()}-${Math.random()}`;
@@ -18,6 +19,14 @@ export function ExposureApp(){
  const [photos,setPhotos]=useState<Photo[]>(seedPhotos);
  const [mode,setMode]=useState<Mode>('library');
  const [filter,setFilter]=useState<Filter>('all');
+ const [thumbSize,setThumbSize]=useState(360);
+ const [fit,setFit]=useState<'contain'|'cover'>('contain');
+ const [zoom,setZoom]=useState(1);
+ const [reviewSelected,setReviewSelected]=useState(false);
+ const [proofing,setProofing]=useState(false);
+ const [info,setInfo]=useState(false);
+ const touchX=useRef(0);
+ const reviewRef=useRef<HTMLElement>(null);
  const [sort,setSort]=useState<'original'|'rating'|'name'>('original');
  const [search,setSearch]=useState('');
  const [activeId,setActiveId]=useState(seedPhotos[0].id);
@@ -26,7 +35,7 @@ export function ExposureApp(){
  const [working,setWorking]=useState(false);
  const uploader=useRef<HTMLInputElement>(null);
  const blobUrls=useRef<string[]>([]);
- const active=mode==='proofing'?(photos.find(p=>p.id===activeId&&p.picked)??photos.find(p=>p.picked)??photos[0]):(photos.find(p=>p.id===activeId)??photos[0]);
+ const active=mode==='review'&&reviewSelected?(photos.find(p=>p.id===activeId&&p.picked)??photos.find(p=>p.picked)):(photos.find(p=>p.id===activeId)??photos[0]);
  const counts=useMemo(()=>({total:photos.length,picks:photos.filter(p=>p.picked).length,reviewed:photos.filter(p=>p.rating>0).length,approved:photos.filter(p=>p.review==='approved').length}),[photos]);
  const visible=useMemo(()=>photos.filter(p=>{
   if(filter==='picked'&&!p.picked)return false;
@@ -35,13 +44,15 @@ export function ExposureApp(){
   if(filter==='changes'&&p.review!=='revisions')return false;
   return `${p.name} ${p.caption}`.toLowerCase().includes(search.toLowerCase().trim());
  }).sort((a,b)=>sort==='rating'?b.rating-a.rating:sort==='name'?a.name.localeCompare(b.name):0),[photos,filter,search,sort]);
- const focusPhotos=mode==='proofing'?photos.filter(p=>p.picked):(visible.length?visible:photos);
+ const focusPhotos=reviewSelected?photos.filter(p=>p.picked):(visible.length?visible:photos);
 
  useEffect(()=>{
   let canceled=false;
   (async()=>{
    let restored:Photo[]=seedPhotos;
    try{const saved=localStorage.getItem(KEY);if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed)&&parsed.length){restored=parsed as Photo[];}}}catch{}
+   const oldSamples=restored.some(p=>p.source==='demo'&&!p.src.startsWith('/editorial/'));
+   if(oldSamples){restored=[...restored.filter(p=>p.source==='upload'),...seedPhotos];if(!canceled)setNotice('Sample collection refreshed. Your original uploads are unchanged.');}
    const results=await Promise.all(restored.map(async p=>{
      if(p.source==='demo')return p;
      try{const blob=await getPhoto(p.id);if(blob){const url=URL.createObjectURL(blob);blobUrls.current.push(url);return {...p,src:url};}}catch{}
@@ -57,33 +68,41 @@ export function ExposureApp(){
  },[photos,ready]);
  useEffect(()=>{if(!photos.some(p=>p.id===activeId)&&photos[0])setActiveId(photos[0].id);},[photos,activeId]);
  const mutate=useCallback((pId:string,changes:Partial<Photo>)=>setPhotos(prev=>prev.map(p=>p.id===pId?{...p,...changes}:p)),[]);
- const shift=(step:number)=>{const arr=focusPhotos;if(!arr.length)return;const i=arr.findIndex(p=>p.id===activeId);setActiveId(arr[(i+step+arr.length)%arr.length]?.id??activeId);};
+ const shift=(step:number)=>{const arr=focusPhotos;if(!arr.length)return;const i=arr.findIndex(p=>p.id===active?.id);setActiveId(arr[(i+step+arr.length)%arr.length]?.id??activeId);};
  useEffect(()=>{
-  if(mode==='library')return;
+  if(mode!=='review')return;
   const key=(e:KeyboardEvent)=>{
    const el=e.target as HTMLElement|null;
    if(el&&['INPUT','TEXTAREA','SELECT'].includes(el.tagName))return;
+   if(e.key==='Escape'){setMode('library');setZoom(1);}
    if(e.key==='ArrowRight'){e.preventDefault();shift(1);}
    if(e.key==='ArrowLeft'){e.preventDefault();shift(-1);}
    if(mode==='review'&&active){
     if(/^[1-5]$/.test(e.key)){e.preventDefault();mutate(active.id,{rating:Number(e.key)});}
-    if(e.key.toLowerCase()==='p'){e.preventDefault();mutate(active.id,{picked:!active.picked});}
+    if(['p','f'].includes(e.key.toLowerCase())){e.preventDefault();mutate(active.id,{picked:!active.picked});}
    }
   };
   window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[mode,activeId,active?.rating,active?.picked,photos,filter,search,sort]);
- const startReview=()=>{const next=photos.find(p=>p.rating===0)??photos.find(p=>p.picked)??photos[0];if(next)setActiveId(next.id);setMode('review');};
- const startProofing=()=>{const first=photos.find(p=>p.picked);if(first)setActiveId(first.id);setMode('proofing');};
+ useEffect(()=>{
+  if(mode!=='review')return;
+  const previous=document.activeElement as HTMLElement|null;const scroll=document.body.style.overflow;document.body.style.overflow='hidden';
+  const controls=()=>Array.from(reviewRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled),textarea')??[]).filter(e=>e.getClientRects().length);
+  controls()[0]?.focus();const trap=(e:KeyboardEvent)=>{if(e.key!=='Tab')return;const items=controls(),first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}};
+  window.addEventListener('keydown',trap);return()=>{document.body.style.overflow=scroll;window.removeEventListener('keydown',trap);previous?.focus();};
+ },[mode]);
+ const startReview=(selectedOnly=false)=>{const list=selectedOnly?photos.filter(p=>p.picked):visible;if(!list.length)return;setReviewSelected(selectedOnly);setActiveId(list[0].id);setZoom(1);setMode('review');};
  const doImport=async(files:FileList|null)=>{
   if(!files?.length)return;
   const allowed=Array.from(files).filter(f=>f.type.startsWith('image/')).slice(0,40);
+  if(!allowed.length){setNotice('Choose JPG, PNG, WebP, AVIF or GIF photographs.');return;}
   if(allowed.some(f=>f.size>24*1024*1024)){setNotice('Import JPG, PNG or WebP images under 24 MB each.');return;}
   setWorking(true);
   const imported:Photo[]=[];
   try{
-   for(const file of allowed){const pId=id();await putPhoto(pId,file);const url=URL.createObjectURL(file);blobUrls.current.push(url);
-    imported.push({id:pId,name:file.name,src:url,source:'upload',rating:0,picked:false,review:'pending',caption:file.name.replace(/\.[^.]+$/,'').replace(/[-_]/g,' '),comment:''});
+   for(const file of allowed){const bitmap=await createImageBitmap(file);const width=bitmap.width,height=bitmap.height;bitmap.close();const pId=id();await putPhoto(pId,file);const url=URL.createObjectURL(file);blobUrls.current.push(url);
+    imported.push({id:pId,name:file.name,src:url,source:'upload',width,height,rating:0,picked:false,review:'pending',caption:file.name.replace(/\.[^.]+$/,'').replace(/[-_]/g,' '),comment:''});
    }
    setPhotos(prev=>[...imported,...prev]);setActiveId(imported[0]?.id??activeId);setFilter('all');setSearch('');setMode('library');setNotice(`${imported.length} photo${imported.length===1?'':'s'} imported into your local workspace.`);
   }catch{setNotice('The browser could not store all those images. Try fewer or smaller files.');}
@@ -97,7 +116,6 @@ export function ExposureApp(){
   catch{setNotice('Could not remove this image from browser storage.');}
   finally{setWorking(false);}
  };
- const changePhoto=(status:ReviewState)=>{if(!active)return;mutate(active.id,{review:status});setNotice(status==='approved'?'Marked approved for this local proofing session.':'Review decision saved in this browser.');};
  const resetSession=async()=>{
   if(!window.confirm('Reset ratings, selections and uploaded images to the demo state? This cannot be undone.'))return;
   setWorking(true);try{await Promise.all(photos.filter(p=>p.source==='upload').map(p=>deletePhoto(p.id)));localStorage.removeItem(KEY);setPhotos(seedPhotos);setActiveId(seedPhotos[0].id);setFilter('all');setSearch('');setMode('library');setNotice('Demo workspace restored.');}catch{setNotice('Could not fully reset local image storage.');}finally{setWorking(false);}
@@ -123,25 +141,27 @@ export function ExposureApp(){
   }catch(e){setNotice(e instanceof Error?e.message:'Export failed. Please try again.');}
   finally{setWorking(false);}
  };
- return <div className="expo-app" aria-label="Exposure photography workspace">
-  <div className="expo-top"><div className="expo-brand"><span className="expo-logo" aria-hidden="true">◧</span><strong>exposure<span>.</span></strong><small>PRO / WORKSPACE</small></div><div className="expo-top-right"><span><i aria-hidden="true"/> Private browser workspace</span><button onClick={()=>uploader.current?.click()} disabled={working}>+ Import photos</button></div></div>
+ return <div className="xp-app" aria-label="Exposure photography workspace" aria-busy={working}>
+  <header className="xp-header"><strong className="xp-wordmark">exposure<span>.</span></strong><span className="xp-collection">Street studies <small>Sample collection</small></span><span className="xp-count">{counts.picks} selected</span><button className="xp-primary" onClick={()=>uploader.current?.click()} disabled={working}>{working?'Working…':'Import Photos'}</button></header>
   <input className="sr-only" type="file" ref={uploader} accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple aria-label="Import photos" onChange={e=>void doImport(e.target.files)}/>
-  <div className="expo-shell"><aside className="expo-side"><span className="expo-nav-label">YOUR WORKSPACE</span><nav aria-label="Exposure views"><button className={mode==='library'?'on':''} aria-current={mode==='library'?'page':undefined} onClick={()=>setMode('library')}><span>▦</span> Library <b>{counts.total}</b></button><button className={mode==='review'?'on':''} aria-current={mode==='review'?'page':undefined} onClick={()=>setMode('review')}><span>◈</span> Review <b>{counts.reviewed}</b></button><button className={mode==='proofing'?'on':''} aria-current={mode==='proofing'?'page':undefined} onClick={()=>setMode('proofing')}><span>✳</span> Proofing <b>{counts.approved}</b></button></nav><div className="expo-side-bottom"><p className="expo-nav-label">CURRENT COLLECTION</p><div className="expo-collection-dot" aria-hidden="true"/><strong>Editorial studies</strong><small>Demo session / 2026</small><button onClick={resetSession} disabled={working}>Reset demo ↗</button></div></aside>
-   <section className="expo-main" aria-label="Photo editing workspace"><div className="expo-heading"><div><p className="expo-eyebrow">COLLECTION / INDEPENDENT PRODUCT MVP</p><h2>{mode==='library'?'The edit.':mode==='review'?'Make the cut.':'The final look.'}</h2><p>{mode==='library'?'Every frame has a story. Find the ones worth telling.':mode==='review'?'Less clicking, more looking. Rate, select and move forward.':'A focused, local preview of the client approval experience.'}</p></div><div className="expo-top-actions"><button onClick={exportCsv}>Export manifest ↓</button><button className="expo-primary" onClick={()=>void exportPicks()} disabled={!counts.picks||working}>{working?'Working…':`Deliver ${counts.picks} picks ↓`}</button></div></div>
-    <nav className="expo-workflow" aria-label="Photography workflow"><button type="button" className={mode==='library'?'on':''} aria-current={mode==='library'?'step':undefined} onClick={()=>uploader.current?.click()} disabled={working}><span className="expo-workflow-step">1</span> Import photos</button><button type="button" className={mode==='review'?'on':''} aria-current={mode==='review'?'step':undefined} onClick={startReview}><span className="expo-workflow-step">2</span> Rate and select</button><button type="button" className={mode==='proofing'?'on':''} aria-current={mode==='proofing'?'step':undefined} onClick={startProofing}><span className="expo-workflow-step">3</span> Client preview</button><button type="button" onClick={()=>void exportPicks()} disabled={!counts.picks||working}><span className="expo-workflow-step">4</span> Export picks</button></nav>
-    {notice&&<div className="expo-status" role="status"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="Dismiss message">×</button></div>}
-    <div className="expo-stat-grid" aria-label="Collection summary"><div><span>ALL FRAMES</span><strong>{counts.total}</strong></div><div><span>RATED</span><strong>{counts.reviewed}</strong><small>{Math.round(100*counts.reviewed/Math.max(1,counts.total))}% complete</small></div><div><span>SELECTED</span><strong>{counts.picks}</strong></div><div><span>APPROVED</span><strong>{counts.approved}</strong></div></div>
-    {mode==='library'&&<>
-     <div className="expo-guidance"><div><strong>{counts.reviewed===counts.total?'Your first pass is complete.':'Ready for the first pass?'}</strong><p>{counts.reviewed===counts.total?`You've rated all ${counts.total} frames. Revisit your favorites or move into client preview.`:`${counts.total-counts.reviewed} frames still need a rating. Review one at a time, mark your strongest selects, then preview what a client would see.`}</p></div><button type="button" onClick={counts.reviewed===counts.total&&counts.picks?startProofing:startReview}>{counts.reviewed===counts.total&&counts.picks?'Preview selected photos ↗':'Review next frame ↗'}</button></div>
-     <div className="expo-toolbar"><label className="expo-search"><span aria-hidden="true">⌕</span><span className="sr-only">Search image filenames or captions</span><input type="search" placeholder="Find a frame…" value={search} onChange={e=>setSearch(e.target.value)}/></label><label className="expo-filter-select">Filter<span className="sr-only"> photos</span><select value={filter} onChange={e=>setFilter(e.target.value as Filter)}><option value="all">All images</option><option value="picked">Selected only</option><option value="unrated">Not rated</option><option value="approved">Approved</option><option value="changes">Needs changes</option></select></label><label className="expo-filter-select">Sort<select value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="original">Import order</option><option value="rating">Highest rated</option><option value="name">Filename A–Z</option></select></label></div>
-     {visible.length?<div className="expo-library-grid">{visible.map((p,i)=><article key={p.id} className={`expo-thumb ${activeId===p.id?'active':''}`}><button type="button" className="expo-thumb-open" onClick={()=>{setActiveId(p.id);setMode('review');}} aria-label={`Open ${p.name} in full-size review`}><div className="expo-thumb-photo"><img src={p.src} alt={p.caption||p.name} loading="lazy"/>{p.review==='approved'&&<span className="expo-badge success">APPROVED</span>}{p.review==='revisions'&&<span className="expo-badge warning">CHANGES</span>}</div><span className="expo-thumb-name">{p.name}</span><span className="expo-thumb-stars">{p.rating?'★'.repeat(p.rating)+'☆'.repeat(5-p.rating):'Not rated'}</span></button><button aria-label={`${p.picked?'Remove':'Add'} ${p.name} ${p.picked?'from':'to'} selected images`} aria-pressed={p.picked} className={`expo-thumb-pick ${p.picked?'chosen':''}`} onClick={()=>mutate(p.id,{picked:!p.picked})}>{p.picked?'✓ PICK':'＋ PICK'}</button></article>)}</div>:<div className="expo-empty"><strong>No frames match this view.</strong><p>Try changing your filters or importing new images.</p><button onClick={()=>{setFilter('all');setSearch('');}}>Clear filters</button></div>}
-     {active&&<div className="expo-inspect"><div><span className="expo-eyebrow">FRAME INSPECTOR</span><strong>{active.name}</strong><p>{active.caption}</p></div><div className="expo-inspect-buttons"><button onClick={()=>{setMode('review');}} className="expo-small-primary">Review frame ↗</button><button onClick={()=>mutate(active.id,{picked:!active.picked})}>{active.picked?'Remove pick':'Select frame'}</button>{active.source==='upload'&&<button onClick={()=>void removeImported()}>Remove upload</button>}</div></div>}
-    </>}
-    {mode==='proofing'&&counts.picks===0&&<div className="expo-empty expo-empty-proof"><strong>No selected photos yet.</strong><p>Pick at least one image during review, then return here to experience the client approval flow.</p><button type="button" onClick={startReview}>Start selecting photos ↗</button></div>}
-    {(mode==='review'||(mode==='proofing'&&counts.picks>0))&&active&&<div className="expo-review-shell"><div className="expo-focus"><div className="expo-focus-bar"><div><span>{mode==='review'?'CULLING / FOCUS MODE':'PROOFING / CLIENT PREVIEW'}</span><strong>{active.name}</strong></div><span>{Math.max(0,focusPhotos.findIndex(p=>p.id===activeId))+1} / {focusPhotos.length}</span></div><div className="expo-focus-photo"><img src={active.src} alt={active.caption||active.name}/><button className="expo-prev" aria-label="Previous image" onClick={()=>shift(-1)}>←</button><button className="expo-next" aria-label="Next image" onClick={()=>shift(1)}>→</button></div><div className="expo-filmstrip" aria-label="Choose a frame">{focusPhotos.map(p=><button type="button" aria-label={`View ${p.name}`} aria-current={active.id===p.id?'true':undefined} className={active.id===p.id?'active':''} key={p.id} onClick={()=>setActiveId(p.id)}><img src={p.src} alt=""/></button>)}</div></div><div className="expo-review-panel">
-       {mode==='review'?<><span className="expo-eyebrow">PHOTO REVIEW</span><h3>Make your selection.</h3><p>Rate each frame. Keep the best. Move quickly without losing your place.</p><div className="expo-rating"><span>YOUR RATING</span><div role="group" aria-label="Photo rating">{[1,2,3,4,5].map(n=><button type="button" aria-pressed={active.rating===n} aria-label={`Rate ${n} star${n===1?'':'s'}`} onClick={()=>mutate(active.id,{rating:active.rating===n?0:n})} key={n} className={n<=active.rating?'is-filled':''}>★</button>)}</div><small>Use keys 1–5 · ← → to navigate</small></div><button className={`expo-pick-main ${active.picked?'selected':''}`} onClick={()=>mutate(active.id,{picked:!active.picked})}>{active.picked?'✓ In selected set':'＋ Add to selected set'}<span>Shortcut P</span></button><label className="expo-caption">Caption / context<textarea rows={3} value={active.caption} onChange={e=>mutate(active.id,{caption:e.target.value.slice(0,240)})}/></label>{active.source==='upload'&&<button className="expo-delete-import" onClick={()=>void removeImported()} disabled={working}>Remove this imported image</button>}<div className="expo-review-foot"><span>EDITING TIP</span><p>Good culling is a design decision: remove repetition, keep variety, and build a visual rhythm.</p></div></>:<><span className="expo-eyebrow">CLIENT REVIEW / LOCAL SIMULATION</span><h3>Ready for approval?</h3><p>Walk through the decision-making experience as a client. These choices are stored only in your browser—not shared with another person.</p><div className="expo-proofing-buttons"><button className={active.review==='approved'?'current':''} aria-pressed={active.review==='approved'} onClick={()=>changePhoto('approved')}>✓ Approve image</button><button className={active.review==='revisions'?'current-alt':''} aria-pressed={active.review==='revisions'} onClick={()=>changePhoto('revisions')}>↺ Request changes</button><button className="expo-clear-decision" onClick={()=>changePhoto('pending')}>Clear decision</button></div><label className="expo-caption">Feedback to photographer<textarea rows={5} placeholder="What should change?" value={active.comment} onChange={e=>mutate(active.id,{comment:e.target.value.slice(0,600)})}/></label><div className="expo-review-foot"><span>WHAT THIS PROTOTYPE DOESN'T DO</span><p>No external share links, live client accounts or cloud synchronization. Export the manifest to keep a record.</p></div></>}
-      </div></div>}
-    <div className="expo-bottom-note"><span>✳</span><p>Sample photos are included for demonstration. Imports, ratings and review comments stay on this device; delivery exports are generated locally in your browser.</p></div>
-   </section></div>
+  <nav className="xp-nav" aria-label="Exposure stages">{(['library','review','delivery'] as const).map(stage=><button key={stage} aria-current={mode===stage?'page':undefined} onClick={()=>{if(stage==='review')startReview();else setMode(stage);}}>{stage[0].toUpperCase()+stage.slice(1)}{stage==='delivery'&&counts.picks>0?` (${counts.picks})`:''}</button>)}<details className="product-menu"><summary>More</summary><div><button onClick={exportCsv}>Download review notes (CSV)</button><button onClick={()=>void resetSession()} disabled={working}>Restore sample collection</button><p>Original uploads stay in this browser. Client approvals are a private preview, without sharing or accounts. Sample street photography by Shimon Aoki and ayumi kubo on Unsplash; not Daven’s work.</p><a href="/docs/image-credits.txt" target="_blank" rel="noopener noreferrer">Image credits ↗</a></div></details></nav>
+  {notice&&<div className="xp-status" role="status"><span>{notice}</span><button onClick={()=>setNotice('')} aria-label="Dismiss message">×</button></div>}
+  {!ready&&<p className="xp-status" role="status">Restoring your collection…</p>}
+  {mode==='library'&&<>
+   <div className="xp-toolbar"><div className="xp-filters" role="group" aria-label="Filter photographs">{([['all','All Photos'],['picked','Favorites'],['approved','Approved']] as const).map(([value,label])=><button key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{label}</button>)}</div><button className="xp-primary" onClick={()=>startReview(true)} disabled={!counts.picks}>Review Selected</button></div>
+   <details className="xp-view-options"><summary>View options · {visible.length} photos</summary><div className="xp-view-controls"><label className="xp-search"><span className="sr-only">Search photos</span><input type="search" placeholder="Search photos" value={search} onChange={e=>setSearch(e.target.value)}/></label><label>Thumbnail size <input type="range" min="160" max="360" step="40" value={thumbSize} onChange={e=>setThumbSize(Number(e.target.value))}/></label><label>Display <select aria-label="Photo display" value={fit} onChange={e=>setFit(e.target.value as typeof fit)}><option value="contain">Fit</option><option value="cover">Fill</option></select></label><label>Filter <select aria-label="Advanced photo filter" value={filter} onChange={e=>setFilter(e.target.value as Filter)}><option value="all">All Photos</option><option value="picked">Favorites</option><option value="unrated">Not rated</option><option value="approved">Approved</option><option value="changes">Needs changes</option></select></label><label>Sort <select value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="original">Import order</option><option value="rating">Rating</option><option value="name">Name</option></select></label><button onClick={()=>{const ids=new Set(visible.map(p=>p.id));setPhotos(prev=>prev.map(p=>ids.has(p.id)?{...p,picked:!visible.every(v=>v.picked)}:p));}} disabled={!visible.length}>{visible.length&&visible.every(p=>p.picked)?'Deselect visible':'Select visible'}</button></div></details>
+   {visible.length?<div className="xp-grid" style={{'--thumb-size':`${thumbSize}px`} as React.CSSProperties}>{visible.map((p,i)=><article className={`xp-photo ${p.picked?'is-selected':''}`} key={p.id}><button className="xp-photo-open" onClick={()=>{setReviewSelected(false);setActiveId(p.id);setZoom(1);setMode('review');}} aria-label={`Review ${p.name}`}><Image src={p.src} width={p.width??1400} height={p.height??933} alt={p.caption||p.name} sizes="(max-width: 1199px) 50vw, 33vw" priority={i<2} style={{objectFit:fit}}/></button><div className="xp-photo-caption"><span>{p.name}<small>{p.rating?'★'.repeat(p.rating):p.review==='approved'?'Approved':''}</small></span><button className="xp-favorite" aria-label={`Favorite ${p.name}`} aria-pressed={p.picked} onClick={()=>mutate(p.id,{picked:!p.picked})}>{p.picked?'♥':'♡'}</button></div></article>)}</div>:<div className="product-empty"><h2>No matching photos</h2><p>Change your filters or bring in a new collection.</p><button onClick={()=>{setFilter('all');setSearch('');}}>Show all photos</button></div>}
+  </>}
+  {mode==='delivery'&&<section className="xp-delivery"><div className="xp-delivery-title"><div><h2>Your final selection</h2><p>{counts.picks} selected photograph{counts.picks===1?'':'s'} · original image files</p></div><button className="xp-primary" onClick={()=>void exportPicks()} disabled={!counts.picks||working}>{working?'Preparing download…':'Download Selected Photos'}</button></div>
+   {counts.picks?<><div className="xp-grid">{photos.filter(p=>p.picked).map(p=><article className="xp-photo" key={p.id}><img src={p.src} width={p.width} height={p.height} alt={p.caption} loading="lazy"/><div className="xp-photo-caption"><span>{p.name}</span><button onClick={()=>mutate(p.id,{picked:false})} aria-label={`Remove ${p.name} from delivery`}>Remove</button></div></article>)}</div><details className="xp-proof" open={proofing} onToggle={e=>setProofing(e.currentTarget.open)}><summary>Client review preview</summary><p>Approvals and feedback stay in this browser. No link is shared and no client is notified.</p>{photos.filter(p=>p.picked).map(p=><article className="xp-proof-row" key={p.id}><img src={p.src} width={p.width} height={p.height} alt={p.caption}/><div><strong>{p.name}</strong><div className="xp-proof-actions"><button aria-pressed={p.review==='approved'} onClick={()=>mutate(p.id,{review:'approved'})}>Approve</button><button aria-pressed={p.review==='revisions'} onClick={()=>mutate(p.id,{review:'revisions'})}>Request changes</button><button onClick={()=>mutate(p.id,{review:'pending'})}>Clear decision</button></div><label>Feedback for {p.name}<textarea rows={2} value={p.comment} onChange={e=>mutate(p.id,{comment:e.target.value.slice(0,1000)})}/></label></div></article>)}</details></>:<div className="product-empty"><h3>No favorites yet</h3><p>Choose the heart on a photograph to add it to your delivery.</p><button onClick={()=>setMode('library')}>Back to Library</button></div>}
+  </section>}
+  {mode==='review'&&!active&&<div className="product-empty"><h2>No selected photos</h2><button onClick={()=>setMode('library')}>Back to Library</button></div>}
+  {mode==='review'&&active&&<section ref={reviewRef} className="xp-review" role="dialog" aria-modal="true" aria-label="Full image review">
+    <div className="xp-review-top"><button onClick={()=>{setMode('library');setZoom(1);}}>← Close review</button><span>{active.name} · {Math.max(0,focusPhotos.findIndex(p=>p.id===active.id))+1} of {focusPhotos.length}</span><button aria-pressed={info} onClick={()=>setInfo(!info)}>Info</button></div>
+    <div className="xp-review-image" onTouchStart={e=>{touchX.current=e.touches[0].clientX;}} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-touchX.current;if(Math.abs(dx)>60){shift(dx<0?1:-1);setZoom(1);}}}><div className="xp-zoom-surface"><img src={active.src} alt={active.caption||active.name} style={{transform:`scale(${zoom})`}}/></div><button className="xp-prev" aria-label="Previous photo" onClick={()=>{shift(-1);setZoom(1);}}>←</button><button className="xp-next" aria-label="Next photo" onClick={()=>{shift(1);setZoom(1);}}>→</button></div>
+    <div className="xp-review-controls"><button aria-pressed={active.picked} onClick={()=>mutate(active.id,{picked:!active.picked})}>{active.picked?'♥ Favorited':'♡ Favorite'}</button><div className="xp-stars" role="group" aria-label="Photo rating">{[1,2,3,4,5].map(n=><button key={n} aria-label={`Rate ${n} stars`} aria-pressed={active.rating===n} onClick={()=>mutate(active.id,{rating:active.rating===n?0:n})}>{n<=active.rating?'★':'☆'}</button>)}</div><button onClick={()=>setZoom(1)} aria-pressed={zoom===1}>Fit</button><button onClick={()=>setZoom(z=>z===1?2:1)} aria-pressed={zoom>1}>Zoom {zoom}×</button><button className="xp-primary" onClick={()=>setMode('delivery')}>Delivery ({counts.picks})</button></div>
+    <details className="xp-film"><summary>Filmstrip</summary><div>{focusPhotos.map(p=><button aria-label={`View ${p.name}`} aria-current={p.id===active.id?'true':undefined} key={p.id} onClick={()=>{setActiveId(p.id);setZoom(1);}}><img src={p.src} width={p.width} height={p.height} alt=""/></button>)}</div></details>
+    {info&&<div className="xp-info"><label>Caption<textarea value={active.caption} onChange={e=>mutate(active.id,{caption:e.target.value.slice(0,240)})}/></label><p>{active.credit??'Your original upload · stored on this device'}</p><p>← → navigate · 1–5 rate · F favorite · Esc close</p>{active.source==='upload'&&<button disabled={working} onClick={()=>void removeImported()}>Remove original from this browser</button>}</div>}
+  </section>}
  </div>;
 }

@@ -1,7 +1,8 @@
+import "@/app/transitflow.css";
+import type { Metadata } from "next";
+import { TransitMap } from "@/components/transit-map";
 import { AppGuide } from "@/components/app-guide";
-import Link from 'next/link';
-import type {Metadata} from 'next';
-import {TransitMap} from '@/components/transit-map';
-import {ArrowLeft} from '@/components/icons';
-export const metadata:Metadata={title:'TransitFlow — Blacksburg transit map',description:'An interactive Blacksburg Transit map with actual GTFS bus stops, published route shapes and timetable-based trip planning.'};
-export default function Page(){return <main id="main" className="lab-page"><div className="shell lab-intro"><Link className="back-link" href="/projects/transitflow"><ArrowLeft size={17}/> TransitFlow case study</Link><p className="kicker">FUNCTIONAL GTFS TRANSIT MAP</p><div className="lab-intro-row"><h1>A clearer route<br/><em>through town.</em></h1><p>Explore Blacksburg Transit stops and compare scheduled journeys, with the details you need to choose your next connection.</p></div></div><div className="shell"><AppGuide slug="transitflow"/></div><div id="app-workspace" tabIndex={-1} className="shell tf-stage"><TransitMap/></div><div className="shell lab-after"><p><strong>Real places, real network data.</strong> The map shows published Blacksburg Transit stop coordinates, route geometries and scheduled trips. It is not a real-time arrival app, and timetable data can become outdated.</p><Link className="inline-link" href="/projects/transitflow">Read the design case study ↗</Link></div></main>}
+export const metadata: Metadata = { title: "TransitFlow — Interactive app" };
+export default function Page() {
+  return <main id="main" tabIndex={-1} className="product-page"><h1 className="sr-only">TransitFlow trip planner</h1><AppGuide slug="transitflow"/><div id="app-workspace" tabIndex={-1}><TransitMap/></div></main>;
+}

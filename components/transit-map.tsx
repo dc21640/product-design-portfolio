@@ -34,6 +34,7 @@ export function TransitMap(){
   const [data,setData]=useState<NetworkResponse|null>(null);
   const [loading,setLoading]=useState(true);
   const [mapReady,setMapReady]=useState(false);
+  const [tileError,setTileError]=useState(false);
   const [problem,setProblem]=useState('');
   const [routeId,setRouteId]=useState('all');
   const [stopQuery,setStopQuery]=useState('');
@@ -46,17 +47,21 @@ export function TransitMap(){
   const [selectedOption,setSelectedOption]=useState(0);
   const [locating,setLocating]=useState(false);
   const [locationError,setLocationError]=useState('');
-  const [allStops,setAllStops]=useState(false);
+  const [sample,setSample]=useState(false);
+  const [expanded,setExpanded]=useState(true);
+  const sheetRef=useRef<HTMLDivElement>(null);
+  const requestId=useRef(0);
+  const networkRequest=useRef(0);
 
   const reload=useCallback(async()=>{
-    setLoading(true);setProblem('');
+    setLoading(true);setProblem('');const request=++networkRequest.current;
     try{
-      const result=await fetch('/api/transit/network',{cache:'no-store'});
+      const result=await fetch('/api/transit/network',{cache:'no-store',signal:AbortSignal.timeout(12000)});
       const body=await result.json();if(!result.ok)throw Error(body.error||'Schedule feed unavailable');
       if(!body.routes?.length||!body.stops?.length)throw Error('The BT feed did not return usable routes and stops.');
-      setData(body as NetworkResponse);
-    }catch(err){setProblem(err instanceof Error?err.message:'Could not load bus network.');}
-    finally{setLoading(false);}
+      if(request!==networkRequest.current)return;setData(body as NetworkResponse);setSample(false);
+    }catch(err){if(request===networkRequest.current)setProblem(err instanceof Error?err.message:'Could not load bus network.');}
+    finally{if(request===networkRequest.current)setLoading(false);}
   },[]);
   useEffect(()=>{const now=easternNow();setDate(now.date);setTime(now.time);void reload();},[reload]);
 
@@ -75,6 +80,8 @@ export function TransitMap(){
     return stops.filter(s=>s.name.toLowerCase().includes(q)||s.id.toLowerCase().includes(q)).slice(0,8);
   },[stopQuery,stops]);
   const chosen=plan?.options[selectedOption];
+  const fastest=plan?.options.length?Math.min(...plan.options.map(o=>o.durationMin)):0;
+  async function loadSample(){networkRequest.current++;setLoading(true);setProblem('');requestId.current++;setPlan(null);try{const res=await fetch('/api/transit/network?sample=1');if(!res.ok)throw Error('Sample unavailable');setData(await res.json());setSample(true);setFrom('A');setTo('D');setDate('2026-11-12');setTime('08:55');setRouteId('all');setExpanded(true);requestAnimationFrame(()=>{if(sheetRef.current){sheetRef.current.scrollTop=0;const details=sheetRef.current.querySelector('details');if(details)details.open=false;}});}catch{setProblem('The sample could not load. Please retry.');}finally{setLoading(false);}}
 
   useEffect(()=>{
     if(!div.current||map.current)return;
@@ -82,11 +89,11 @@ export function TransitMap(){
     void import('leaflet').then(L=>{
       if(!mounted||!div.current)return;
       leaflet.current=L;
-      const m=L.map(div.current,{zoomControl:false,scrollWheelZoom:false,zoomAnimation:!window.matchMedia('(prefers-reduced-motion: reduce)').matches,keyboard:true,preferCanvas:true}).setView(MAP_CENTER,13);
+      const m=L.map(div.current,{zoomControl:false,scrollWheelZoom:false,fadeAnimation:false,zoomAnimation:!window.matchMedia('(prefers-reduced-motion: reduce)').matches,keyboard:true,preferCanvas:true}).setView(MAP_CENTER,13);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
         attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
         maxZoom:19,subdomains:[],
-      }).addTo(m);
+      }).on('tileerror',(event)=>{setTileError(true);event.tile.style.display='none';}).addTo(m);
       L.control.zoom({position:'bottomright'}).addTo(m);
       networkLayers.current=L.layerGroup().addTo(m);
       itineraryLayers.current=L.layerGroup().addTo(m);
@@ -140,20 +147,20 @@ export function TransitMap(){
       }
     }
     const p=chosen.legs.flatMap(x=>x.shape);
-    if(p.length)m.fitBounds(L.latLngBounds(p),{padding:[40,40],maxZoom:14});
+    if(p.length)m.fitBounds(L.latLngBounds(p),{paddingTopLeft:window.innerWidth>768?[400,40]:[24,24],paddingBottomRight:window.innerWidth>768?[40,40]:[24,Math.min(400,window.innerHeight*.4)],maxZoom:14,animate:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});
   },[chosen,stopIndex,mapReady]);
 
   function focusStop(stop:MapStop){setSelectedStop(stop.id);map.current?.setView([stop.lat,stop.lon],16,{animate:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});}
-  function chooseStop(id:string,which:'from'|'to'){if(which==='from')setFrom(id);else setTo(id);setPlan(null);setPlanError('');}
+  function chooseStop(id:string,which:'from'|'to'){if(which==='from')setFrom(id);else setTo(id);setPlan(null);setPlanError('');requestId.current++;}
   async function searchTrip(e:FormEvent){e.preventDefault();setPlanError('');setPlan(null);
     if(!from||!to||!date||!time){setPlanError('Select a start, destination, date and time.');return;}
     if(from===to){setPlanError('Choose two different stops.');return;}
-    setPlanning(true);
+    setPlanning(true);const request=++requestId.current;
     try{
-      const q=new URLSearchParams({from,to,date,time});const res=await fetch(`/api/transit/plan?${q.toString()}`,{cache:'no-store'});
+      const q=new URLSearchParams({from,to,date,time,...(sample?{sample:'1'}:{})});const res=await fetch(`/api/transit/plan?${q.toString()}`,{cache:'no-store'});
       const result=await res.json();if(!res.ok)throw Error(result.error||'Trip planner unavailable');
-      setPlan(result as PlanResponse);setSelectedOption(0);
-    }catch(err){setPlanError(err instanceof Error?err.message:'Could not plan this trip.');}
+      if(request!==requestId.current)return;setPlan(result as PlanResponse);setSelectedOption(0);setExpanded(true);requestAnimationFrame(()=>sheetRef.current?.querySelector('.tf-results')?.scrollIntoView({block:'nearest',behavior:'instant'}));
+    }catch(err){if(request===requestId.current)setPlanError(err instanceof Error?err.message:'Could not plan this trip.');}
     finally{setPlanning(false);}
   }
   function locate(){if(!navigator.geolocation){setLocationError('Location sharing is unavailable in this browser.');return;}
@@ -166,46 +173,29 @@ export function TransitMap(){
       if(L&&layer)L.circleMarker([here.lat,here.lon],{radius:8,color:'#fff',weight:3,fillColor:'#315dbe',fillOpacity:1}).bindTooltip('Your approximate position').addTo(layer);
       map.current?.setView([here.lat,here.lon],15,{animate:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});
       const nearest=[...stops].sort((a,b)=>distanceKm(here,a)-distanceKm(here,b))[0];
-      if(nearest)setSelectedStop(nearest.id);
+      if(nearest){setSelectedStop(nearest.id);chooseStop(nearest.id,'from');}
     },()=>{setLocating(false);setLocationError('Location permission was not granted. You can still search stops manually.');},{enableHighAccuracy:false,timeout:10000,maximumAge:30000});
   }
-  const topRoutes=routeId==='all'?routes:routes.filter(r=>r.id===routeId);
   return <section className="tf-app" aria-label="Interactive Blacksburg bus map">
-    <header className="tf-head"><div><div className="tf-kicker">TRANSITFLOW / BLACKSBURG, VA</div><h2>Move through town, <em>with clarity.</em></h2><p>Real bus stops, published route shapes, and timetable-based trips. Made for Blacksburg, built around the details.</p></div><div className="tf-feed-pill" role="status"><span className={problem?'tf-offline':'tf-online'}/>{loading?'Loading network':problem?'Feed temporarily unavailable':'Published GTFS data'}</div></header>
-    <div className="tf-legend"><span><i className="tf-legend-dot"/> Published route and stop data</span><span><ClockIcon/> Schedules, not live arrivals</span><a href={BT_SCHEDULES} target="_blank" rel="noopener noreferrer">Official BT schedules ↗</a></div>
+    <header className="tf-head"><strong>transitflow<span>.</span></strong><span>Blacksburg, Virginia</span><small role="status">{loading?'Loading routes…':sample?'Sample scenario · not for travel':problem?'Schedule unavailable':'Published schedules · not live'}</small></header>
     <div className="tf-layout">
-      <div className="tf-side">
-        <div className="tf-side-section tf-search-section"><div className="tf-stephead"><h3>Explore the network</h3></div>
-          <label htmlFor="tf-stop-search">Find a stop</label><div className="tf-input-icon"><PinIcon/><input id="tf-stop-search" type="search" autoComplete="off" value={stopQuery} onChange={e=>setStopQuery(e.target.value)} placeholder="Try Newman Library or Torgersen" disabled={!data}/></div>
-          {stopQuery&&<div className="tf-suggestions" aria-label="Matching stops">{stopResults.length?stopResults.map(s=><button type="button" key={s.id} onClick={()=>{focusStop(s);setStopQuery('');}}><strong>{short(s.name)}</strong><span>{s.routeIds.length} route connections ↗</span></button>):<p>No matching stops in the Blacksburg area.</p>}</div>}
-          <div className="tf-route-heading"><label htmlFor="tf-route">Bus route</label><span>{routes.length} lines</span></div>
-          <select id="tf-route" value={routeId} onChange={e=>{setRouteId(e.target.value);setPlan(null);}} disabled={!data}><option value="all">All Blacksburg routes</option>{routes.map(r=><option key={r.id} value={r.id}>{r.shortName} · {r.name}</option>)}</select>
-          {activeRoute&&<div className="tf-route-callout"><RouteLine route={activeRoute}/><div><strong>{activeRoute.name}</strong><small>{activeRoute.stopIds.length} listed stops · {activeRoute.shapeKind==='published'?'GTFS route shape':'Stop locations only'}</small></div></div>}
-          {selected&&<div className="tf-stop-focus"><div className="tf-stop-focus-title"><PinIcon/><strong>{selected.name}</strong></div><p>Routes: {selected.routeIds.filter(id=>routeIndex.has(id)).map(id=>routeIndex.get(id)?.shortName).join(', ')||'Unlisted'}</p><p>Wheelchair boarding: {selected.wheelchair==='unknown'?'Not specified in the published feed':selected.wheelchair==='yes'?'Listed as accessible':'Listed as not accessible'}</p><div><button type="button" onClick={()=>chooseStop(selected.id,'from')}>Start here</button><button type="button" onClick={()=>chooseStop(selected.id,'to')}>Go here</button></div></div>}
-        </div>
-        <div className="tf-side-section"><div className="tf-stephead"><h3>Plan a bus trip</h3></div>
-          <form onSubmit={searchTrip} className="tf-trip-form"><label htmlFor="tf-from">Starting stop</label><select id="tf-from" value={from} onChange={e=>chooseStop(e.target.value,'from')} disabled={!data} required><option value="">Choose a bus stop</option>{stops.map(s=><option key={s.id} value={s.id}>{stopLabel(s)}</option>)}</select>
-            <button type="button" className="tf-swap" onClick={()=>{setFrom(to);setTo(from);setPlan(null);}} disabled={!from&&!to} aria-label="Swap start and destination">⇅ Swap direction</button>
-            <label htmlFor="tf-to">Destination stop</label><select id="tf-to" value={to} onChange={e=>chooseStop(e.target.value,'to')} disabled={!data} required><option value="">Choose destination</option>{stops.map(s=><option key={s.id} value={s.id}>{stopLabel(s)}</option>)}</select>
-            <div className="tf-date-grid"><div><label htmlFor="tf-date">Travel date</label><input id="tf-date" type="date" value={date} onChange={e=>{setDate(e.target.value);setPlan(null);}} required/></div><div><label htmlFor="tf-time">Leave after · ET</label><input id="tf-time" type="time" value={time} onChange={e=>{setTime(e.target.value);setPlan(null);}} required/></div></div>
-            <button className="tf-plan-button" type="submit" disabled={planning||!data}>{planning?'Finding scheduled trips…':'Find bus routes'}<span aria-hidden="true">↗</span></button>
-          </form>
-          {planError&&<p className="tf-alert" role="alert">{planError}</p>}
-          {plan&&<div className="tf-results" aria-live="polite"><div className="tf-results-title"><h4>{plan.options.length?`${plan.options.length} scheduled option${plan.options.length>1?'s':''}`:'No itinerary found'}</h4><small>{date} · {time} ET</small></div><p className="tf-plan-message">{plan.message}</p>
-            {plan.options.map((opt,i)=><button type="button" key={`${opt.departure}-${i}`} className={`tf-trip-option ${selectedOption===i?'is-selected':''}`} aria-pressed={selectedOption===i} onClick={()=>setSelectedOption(i)}><span className="tf-option-top"><strong>{opt.departure} – {opt.arrival}</strong><span>{opt.durationMin} min · {opt.transfers===0?'Direct':`${opt.transfers} transfer`}</span></span><span className="tf-leg-tags">{opt.legs.map((leg,idx)=><span key={`${leg.routeId}-${idx}`} style={{borderColor:leg.color}}>{leg.routeName.split(' · ')[0]}</span>)}</span></button>)}
-            {chosen&&<ol className="tf-directions">{chosen.legs.map((leg,i)=><li key={`${leg.routeId}-${i}`}><span className="tf-directions-number">{i+1}</span><div><strong>{leg.routeName}</strong><p>Board {leg.fromName} at {leg.departure}, ride to {leg.toName}, arriving {leg.arrival}.</p></div></li>)}</ol>}
-          </div>}
-        </div>
-      </div>
-      <div className="tf-map-column"><div className="tf-map-top"><div><span>BLACKSBURG, VIRGINIA</span><strong>{chosen?'Your selected journey':activeRoute?`${activeRoute.shortName} · ${activeRoute.name}`:'Explore the network'}</strong></div><button type="button" onClick={locate} disabled={locating} title="Find nearby bus stops">{locating?'Locating…':'◎ Near me'}</button></div>
-        {selected&&<div className="tf-map-stop-card" aria-live="polite"><strong>{selected.name}</strong><div><button type="button" onClick={()=>chooseStop(selected.id,'from')}>Start here</button><button type="button" onClick={()=>chooseStop(selected.id,'to')}>Go here</button></div></div>}
-        <div className="tf-geographic-map" ref={div} role="region" aria-label="Interactive OpenStreetMap showing Blacksburg Transit routes and bus stops. Use the stop search and selection controls to access stops without the map."/>
-        {!data&&<div className="tf-map-overlay" role="status"><div>{loading?<><strong>Loading the Blacksburg network</strong><p>Reading official routes and stops…</p></>:<><strong>Couldn’t load published bus data</strong><p>{problem}</p><button type="button" onClick={()=>void reload()}>Try again</button><a href={BT_SCHEDULES} target="_blank" rel="noopener noreferrer">Open official schedule ↗</a></>}</div></div>}
-        {locationError&&<p className="tf-location-error" role="status">{locationError}</p>}
-        <div className="tf-map-bottom"><span>Drag to pan · Use + / − to zoom · Select a stop to see details</span><button type="button" onClick={()=>{setRouteId('all');setSelectedStop(null);map.current?.setView(MAP_CENTER,13);}}>Reset view</button></div>
-        <div className="tf-route-strip"><strong>Route key</strong><div>{topRoutes.slice(0,allStops?24:6).map(r=><button type="button" key={r.id} className="tf-chip" onClick={()=>setRouteId(r.id)}><i style={{background:r.color}}/>{r.shortName}</button>)}</div>{routeId==='all'&&routes.length>6&&<button className="tf-more" onClick={()=>setAllStops(!allStops)} type="button">{allStops?'Show fewer':'Show all routes'}</button>}</div>
-      </div>
+      <div className="tf-geographic-map" ref={div} role="region" aria-label="Blacksburg map. Choose stops with the From and To controls for keyboard access."/>
+      {tileError&&<p className="tf-tile-error" role="status">Map background unavailable. Route lines and stop selectors still work.</p>}
+      <button className="tf-reset" onClick={()=>{setRouteId('all');setSelectedStop(null);map.current?.setView(MAP_CENTER,13);}}>Reset map</button>
+      <aside className={`tf-side ${expanded?'is-expanded':''}`} aria-label="Trip planner"><button className="tf-sheet-toggle" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?'Collapse directions ↓':'Plan your trip ↑'}</button>
+       <div ref={sheetRef} className="tf-sheet-content"><h2>Where are you heading?</h2>
+       <form onSubmit={searchTrip} className="tf-trip-form"><label htmlFor="tf-from">From</label><select id="tf-from" value={from} onChange={e=>chooseStop(e.target.value,'from')} disabled={!data} required><option value="">Choose starting stop</option>{stops.map(s=><option key={s.id} value={s.id}>{stopLabel(s)}</option>)}</select>
+       <div className="tf-location-actions"><button type="button" onClick={locate} disabled={locating||!data}>{locating?'Locating…':'Use My Location'}</button><button type="button" onClick={()=>{requestId.current++;setFrom(to);setTo(from);setPlan(null);setPlanError('');}} disabled={!from&&!to} aria-label="Swap locations">⇅ Swap</button></div>
+       <label htmlFor="tf-to">To</label><select id="tf-to" value={to} onChange={e=>chooseStop(e.target.value,'to')} disabled={!data} required><option value="">Choose destination</option>{stops.map(s=><option key={s.id} value={s.id}>{stopLabel(s)}</option>)}</select>
+       <div className="tf-date-grid"><label>Travel date<input id="tf-date" type="date" value={date} onChange={e=>{requestId.current++;setDate(e.target.value);setPlan(null);}} required/></label><label>Leave after · ET<input id="tf-time" type="time" value={time} onChange={e=>{requestId.current++;setTime(e.target.value);setPlan(null);}} required/></label></div><button className="tf-primary" type="submit" disabled={planning||!data}>{planning?'Finding routes…':'Find Routes'}</button></form>
+       {locationError&&<p className="tf-alert" role="status">{locationError}</p>}{planError&&<p className="tf-alert" role="alert">{planError}</p>}
+       {sample&&<p className="tf-sample">Sample scenario · synthetic timetable and stops, not valid for travel. Try Sample origin → Sample north stop at 08:55.</p>}
+       {problem&&<div className="tf-alert" role="status"><p>{problem}</p><button onClick={()=>void reload()}>Retry published schedules</button><button onClick={()=>void loadSample()}>Explore sample scenario</button></div>}
+       {!problem&&<details className="tf-network"><summary>Network &amp; schedule details</summary><label htmlFor="tf-stop-search">Find a stop</label><input id="tf-stop-search" type="search" value={stopQuery} onChange={e=>setStopQuery(e.target.value)} placeholder="Stop name or number" disabled={!data}/>{stopQuery&&<div className="tf-suggestions">{stopResults.length?stopResults.map(s=><button key={s.id} onClick={()=>{focusStop(s);setStopQuery('');}}>{s.name}</button>):<p>No matching stops.</p>}</div>}<label>Show route<select value={routeId} onChange={e=>setRouteId(e.target.value)}><option value="all">All routes</option>{routes.map(r=><option value={r.id} key={r.id}>{r.shortName} · {r.name}</option>)}</select></label><p>{data?.notice??'Loading the published timetable.'}</p><a href={BT_SCHEDULES} target="_blank" rel="noopener noreferrer">Official BT schedules ↗</a><button onClick={()=>void loadSample()}>Explore sample scenario</button>{sample&&<button onClick={()=>void reload()}>Use published schedules</button>}</details>}
+       {selected&&<div className="tf-stop-focus"><strong>{selected.name}</strong><p>Boarding accessibility: {selected.wheelchair==='unknown'?'Not specified':selected.wheelchair==='yes'?'Listed accessible':'Listed inaccessible'}</p><div><button onClick={()=>chooseStop(selected.id,'from')}>Start here</button><button onClick={()=>chooseStop(selected.id,'to')}>Go here</button></div></div>}
+       {plan&&<section className="tf-results" aria-live="polite"><h3>{plan.options.length?`${plan.options.length} scheduled routes`:'No routes found'}</h3>{!plan.options.length&&<p>{plan.message}</p>}{plan.options.map((opt,i)=><button key={i} className="tf-trip-option" aria-pressed={selectedOption===i} onClick={()=>setSelectedOption(i)}><span className="tf-option-title">{opt.legs.map(l=>l.routeName.split(' · ')[0]).join(' → ')}{opt.durationMin===fastest&&<small>Fastest ride</small>}</span><strong>{opt.departure} → {opt.arrival}</strong><span>{opt.durationMin} min · {opt.transfers?`${opt.transfers} transfer`:'Direct'} · scheduled</span></button>)}{chosen&&<ol className="tf-directions">{chosen.legs.map((leg,i)=><li key={i}><strong>{leg.routeName}</strong><p>Board at {leg.fromName}, {leg.departure}. Get off at {leg.toName}, {leg.arrival}.</p>{i<chosen.legs.length-1&&<small>Transfer at this same stop.</small>}</li>)}</ol>}</section>}
+       </div>
+      </aside>
     </div>
-    <footer className="tf-disclaimer"><strong>What this map can—and cannot—tell you.</strong><p>Routes, stops, shapes, and scheduled trips are read from Blacksburg Transit’s published GTFS feed. Lines depict representative published patterns; actual trips and detours may differ. Route planning supports stops on the same bus or a single transfer at the same stop. There are no real-time bus locations, delay predictions, walking directions, or verified service alerts. Always check <a href={BT_SCHEDULES} target="_blank" rel="noopener noreferrer">Blacksburg Transit’s official schedules</a> before travel. Map tiles © OpenStreetMap contributors.</p><span>Independent design project · Not affiliated with Blacksburg Transit</span></footer>
   </section>;
 }

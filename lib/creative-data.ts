@@ -6,31 +6,42 @@ export type Visual = {
   tags: string[];
   origin: 'sample' | 'upload';
   credit: string;
+  width?:number; height?:number;
 };
 
-// Every visual is bundled for a dependable demo. A mixture of authored art and
-// openly distributed scientific sample media; attribution appears in README/UI.
-export const seedVisuals: Visual[] = [
-  { id:'poster-01', title:'Studies in motion', src:'/demo-media/poster-01.jpg', category:'Typography', tags:['shape','green','editorial'], origin:'sample', credit:'Original composition for this prototype' },
-  { id:'photo-coffee', title:'The morning ritual', src:'/demo-media/photo-coffee.jpg', category:'Photography', tags:['warm','ritual','still life'], origin:'sample', credit:'scikit-image sample photograph' },
-  { id:'poster-02', title:'After light', src:'/demo-media/poster-02.jpg', category:'Typography', tags:['coral','rhythm','type'], origin:'sample', credit:'Original composition for this prototype' },
-  { id:'photo-astronaut', title:'Portrait in color', src:'/demo-media/photo-astronaut.jpg', category:'Photography', tags:['portrait','space','color'], origin:'sample', credit:'NASA / scikit-image sample photograph' },
-  { id:'poster-03', title:'Still / here', src:'/demo-media/poster-03.jpg', category:'Form', tags:['blue','lines','geometry'], origin:'sample', credit:'Original composition for this prototype' },
-  { id:'photo-brick', title:'The surface of things', src:'/demo-media/photo-brick.jpg', category:'Textures', tags:['material','pattern','neutral'], origin:'sample', credit:'scikit-image sample texture' },
-  { id:'poster-04', title:'Imperfect systems', src:'/demo-media/poster-04.jpg', category:'Form', tags:['lavender','geometry','pattern'], origin:'sample', credit:'Original composition for this prototype' },
-  { id:'photo-cat', title:'Soft company', src:'/demo-media/photo-cat.jpg', category:'Photography', tags:['portrait','warm','animal'], origin:'sample', credit:'scikit-image sample photograph' },
-  { id:'poster-05', title:'Matter & meaning', src:'/demo-media/poster-05.jpg', category:'Typography', tags:['olive','type','composition'], origin:'sample', credit:'Original composition for this prototype' },
-  { id:'photo-rocket', title:'Above the atmosphere', src:'/demo-media/photo-rocket.jpg', category:'Photography', tags:['space','blue','technology'], origin:'sample', credit:'NASA / scikit-image sample photograph' },
-  { id:'poster-06', title:'Perspective', src:'/demo-media/poster-06.jpg', category:'Form', tags:['coral','circles','study'], origin:'sample', credit:'Original composition for this prototype' },
-  { id:'photo-grass', title:'Field texture', src:'/demo-media/photo-grass.jpg', category:'Textures', tags:['green','organic','texture'], origin:'sample', credit:'scikit-image sample texture' },
-  { id:'photo-hubble', title:'A field of stars', src:'/demo-media/photo-hubble.jpg', category:'Photography', tags:['cosmos','dark','scale'], origin:'sample', credit:'NASA / scikit-image sample photograph' },
-  { id:'photo-camera', title:'Seeing in monochrome', src:'/demo-media/photo-camera.jpg', category:'Photography', tags:['black and white','photography','analog'], origin:'sample', credit:'scikit-image sample photograph' },
-  { id:'photo-color', title:'Color theory', src:'/demo-media/photo-color.jpg', category:'Form', tags:['color','spectrum','reference'], origin:'sample', credit:'scikit-image sample illustration' },
+// Bundled authored graphics and licensed editorial references. See docs/IMAGE-CREDITS.md.
+const legacyVisuals: Visual[] = [
+  { id:'poster-01', title:'Studies in motion', src:'/demo-media/poster-01.jpg',width:800,height:1000, category:'Typography', tags:['shape','green','editorial'], origin:'sample', credit:'Original composition for this prototype' },
+  { id:'photo-coffee', title:'The morning ritual', src:'/demo-media/photo-coffee.jpg',width:600,height:400, category:'Photography', tags:['warm','ritual','still life'], origin:'sample', credit:'scikit-image sample photograph' },
+  { id:'poster-02', title:'After light', src:'/demo-media/poster-02.jpg',width:800,height:1000, category:'Typography', tags:['coral','rhythm','type'], origin:'sample', credit:'Original composition for this prototype' },
+  { id:'photo-astronaut', title:'Portrait in color', src:'/demo-media/photo-astronaut.jpg',width:512,height:512, category:'Photography', tags:['portrait','space','color'], origin:'sample', credit:'NASA / scikit-image sample photograph' },
+  { id:'poster-03', title:'Still / here', src:'/demo-media/poster-03.jpg',width:800,height:1000, category:'Form', tags:['blue','lines','geometry'], origin:'sample', credit:'Original composition for this prototype' },
+  { id:'photo-brick', title:'The surface of things', src:'/demo-media/photo-brick.jpg',width:740,height:850, category:'Textures', tags:['material','pattern','neutral'], origin:'sample', credit:'scikit-image sample texture' },
+  { id:'poster-04', title:'Imperfect systems', src:'/demo-media/poster-04.jpg',width:800,height:1000, category:'Form', tags:['lavender','geometry','pattern'], origin:'sample', credit:'Original composition for this prototype' },
+  { id:'photo-cat', title:'Soft company', src:'/demo-media/photo-cat.jpg',width:451,height:300, category:'Photography', tags:['portrait','warm','animal'], origin:'sample', credit:'scikit-image sample photograph' },
+  { id:'poster-05', title:'Matter & meaning', src:'/demo-media/poster-05.jpg',width:800,height:1000, category:'Typography', tags:['olive','type','composition'], origin:'sample', credit:'Original composition for this prototype' },
+  { id:'photo-rocket', title:'Above the atmosphere', src:'/demo-media/photo-rocket.jpg',width:640,height:427, category:'Photography', tags:['space','blue','technology'], origin:'sample', credit:'NASA / scikit-image sample photograph' },
+  { id:'poster-06', title:'Perspective', src:'/demo-media/poster-06.jpg',width:800,height:1000, category:'Form', tags:['coral','circles','study'], origin:'sample', credit:'Original composition for this prototype' },
+  { id:'photo-grass', title:'Field texture', src:'/demo-media/photo-grass.jpg',width:740,height:850, category:'Textures', tags:['green','organic','texture'], origin:'sample', credit:'scikit-image sample texture' },
+  { id:'photo-hubble', title:'A field of stars', src:'/demo-media/photo-hubble.jpg',width:730,height:830, category:'Photography', tags:['cosmos','dark','scale'], origin:'sample', credit:'NASA / scikit-image sample photograph' },
+  { id:'photo-camera', title:'Seeing in monochrome', src:'/demo-media/photo-camera.jpg',width:740,height:850, category:'Photography', tags:['black and white','photography','analog'], origin:'sample', credit:'scikit-image sample photograph' },
+  { id:'photo-color', title:'Color theory', src:'/demo-media/photo-color.jpg',width:371,height:370, category:'Form', tags:['color','spectrum','reference'], origin:'sample', credit:'scikit-image sample illustration' },
 ];
 
+export const editorialVisuals: Visual[] = [
+  {id:'street-1',title:'Afternoon light',src:'/editorial/street-1.jpg',width:1400,height:933,category:'Photography',tags:['street','light','shadow'],origin:'sample',credit:'Shimon Aoki / Unsplash · POTR4so7Nw4'},
+  {id:'street-2',title:'Asakusa at dusk',src:'/editorial/street-2.jpg',width:1400,height:933,category:'Photography',tags:['street','dusk','people'],origin:'sample',credit:'ayumi kubo / Unsplash · ZVth5NPP2MA'},
+  {id:'street-3',title:'City in layers',src:'/editorial/street-3.jpg',width:1400,height:933,category:'Photography',tags:['architecture','street','lines'],origin:'sample',credit:'ayumi kubo / Unsplash · o6j1rU7ZsJE'},
+  {id:'street-4',title:'After hours',src:'/editorial/street-4.jpg',width:1400,height:933,category:'Photography',tags:['night','street','light'],origin:'sample',credit:'ayumi kubo / Unsplash · z3ebXjV_my8'},
+  {id:'street-5',title:'The flower shop',src:'/editorial/street-5.jpg',width:1400,height:933,category:'Photography',tags:['street','lifestyle','dusk'],origin:'sample',credit:'ayumi kubo / Unsplash · Pjt6N69Z8ds'},
+  {id:'street-6',title:'A quiet commute',src:'/editorial/street-6.jpg',width:1400,height:933,category:'Photography',tags:['walking','street','spring'],origin:'sample',credit:'ayumi kubo / Unsplash · LTrOEi8EBj8'},
+];
+export const seedVisuals: Visual[] = [...editorialVisuals.slice(0,2), ...legacyVisuals.filter(v=>!['photo-astronaut','photo-rocket','photo-cat','photo-hubble'].includes(v.id)), ...editorialVisuals.slice(2)];
+export const archivedVisuals = legacyVisuals;
+
 export type BoardItem =
-  | {id:string; kind:'visual'; visualId:string; x:number; y:number}
-  | {id:string; kind:'note'; text:string; color:'yellow'|'pink'|'blue'; x:number; y:number};
+  | {id:string; kind:'visual'; visualId:string; x:number; y:number; width?:number}
+  | {id:string; kind:'note'; text:string; color:'yellow'|'pink'|'blue'; x:number; y:number; width?:number};
 export type MuseBoard = {id:string; name:string; description:string; items:BoardItem[]; createdAt:number};
 export const seedBoards: MuseBoard[] = [
   {id:'board-textures', name:'Quiet structures', description:'Material, negative space and considered form.', createdAt:Date.UTC(2026,9,14),items:[
@@ -43,7 +54,7 @@ export const seedBoards: MuseBoard[] = [
   {id:'board-light', name:'Light & perspective', description:'Color, imagery and moments worth keeping.', createdAt:Date.UTC(2026,9,27),items:[
     {id:'i-06',kind:'visual',visualId:'photo-coffee',x:58,y:68},
     {id:'i-07',kind:'visual',visualId:'poster-02',x:333,y:106},
-    {id:'i-08',kind:'visual',visualId:'photo-astronaut',x:622,y:50},
+    {id:'i-08',kind:'visual',visualId:'street-5',x:622,y:50},
     {id:'i-09',kind:'note',text:'Warmth without clutter. Make the image the hero.',color:'pink',x:319,y:418},
   ]}
 ];
@@ -52,16 +63,8 @@ export type ReviewState = 'pending'|'approved'|'revisions';
 export type Photo = {
   id:string; name:string; src:string; source:'demo'|'upload';
   rating:number; picked:boolean; review:ReviewState;
-  caption:string; comment:string;
+  caption:string; comment:string; credit?:string; width?:number; height?:number;
 };
-export const seedPhotos:Photo[] = [
-  {id:'e01',name:'frame_001.jpg',src:'/demo-media/photo-astronaut.jpg',source:'demo',rating:5,picked:true,review:'approved',caption:'A portrait in movement',comment:'Strong expression and color.'},
-  {id:'e02',name:'frame_002.jpg',src:'/demo-media/photo-coffee.jpg',source:'demo',rating:4,picked:true,review:'pending',caption:'Morning coffee',comment:''},
-  {id:'e03',name:'frame_003.jpg',src:'/demo-media/photo-rocket.jpg',source:'demo',rating:3,picked:false,review:'pending',caption:'Looking upward',comment:''},
-  {id:'e04',name:'frame_004.jpg',src:'/demo-media/photo-cat.jpg',source:'demo',rating:0,picked:false,review:'pending',caption:'The quiet moment',comment:''},
-  {id:'e05',name:'frame_005.jpg',src:'/demo-media/photo-hubble.jpg',source:'demo',rating:5,picked:true,review:'pending',caption:'A sky full of stories',comment:''},
-  {id:'e06',name:'frame_006.jpg',src:'/demo-media/photo-camera.jpg',source:'demo',rating:2,picked:false,review:'revisions',caption:'Behind the lens',comment:'Consider another crop.'},
-  {id:'e07',name:'frame_007.jpg',src:'/demo-media/photo-grass.jpg',source:'demo',rating:0,picked:false,review:'pending',caption:'Surface study',comment:''},
-  {id:'e08',name:'frame_008.jpg',src:'/demo-media/photo-brick.jpg',source:'demo',rating:3,picked:false,review:'pending',caption:'Urban texture',comment:''},
-  {id:'e09',name:'frame_009.jpg',src:'/demo-media/photo-color.jpg',source:'demo',rating:4,picked:true,review:'approved',caption:'Color in motion',comment:''},
-];
+export const seedPhotos:Photo[] = editorialVisuals.map((v,i)=>({
+  id:`editorial-${i+1}`,name:`street_${String(i+1).padStart(3,'0')}.jpg`,src:v.src,source:'demo',rating:0,picked:false,review:'pending',caption:v.title,width:v.width,height:v.height,comment:'',credit:v.credit,
+}));

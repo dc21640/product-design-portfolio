@@ -1,0 +1,30 @@
+[
+  {
+    "app": "exposure",
+    "performance": 97,
+    "accessibility": 100,
+    "LCP": "1.6 s",
+    "CLS": "0.107"
+  },
+  {
+    "app": "muse",
+    "performance": 99,
+    "accessibility": 100,
+    "LCP": "2.1 s",
+    "CLS": "0"
+  },
+  {
+    "app": "transitflow",
+    "performance": 88,
+    "accessibility": 100,
+    "LCP": "3.9 s",
+    "CLS": "0.001"
+  },
+  {
+    "app": "clarity-ai",
+    "performance": 100,
+    "accessibility": 100,
+    "LCP": "0.9 s",
+    "CLS": "0"
+  }
+]

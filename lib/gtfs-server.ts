@@ -1,3 +1,4 @@
+import {fixtureFiles} from './transit-fixture';
 import {strFromU8, unzipSync} from 'fflate';
 import type {MapRoute,MapStop,NetworkResponse,PlanResponse,Point,TripLeg,TripOption} from './gtfs-public';
 
@@ -108,14 +109,15 @@ export async function getFeed():Promise<ParsedFeed>{
   if(!memo||Date.now()-created>1000*60*30){created=Date.now();memo=download().then(({files,url})=>parse(files,url)).catch(e=>{memo=null;throw e;});}
   return memo;
 }
-export async function getNetwork():Promise<NetworkResponse>{return (await getFeed()).network;}
+function sampleFeed(){const feed=parse(Object.fromEntries(Object.entries(fixtureFiles).map(([key,text])=>[key,new TextEncoder().encode(text)])),'fixture:synthetic-not-for-travel');feed.network.notice='Sample scenario: synthetic stops, lines, and schedules for demonstration only. Not valid for travel.';return feed;}
+export async function getNetwork(sample=false):Promise<NetworkResponse>{return (sample?sampleFeed():await getFeed()).network;}
 
 function leg(t:STrip,from:number,to:number,feed:ParsedFeed):TripLeg{
  const a=t.stops[from],b=t.stops[to],r=feed.routes.get(t.routeId)!;
  return {routeId:r.id,routeName:`${r.shortName} · ${r.name}`,color:r.color,fromStopId:a.stopId,toStopId:b.stopId,fromName:feed.stops.get(a.stopId)!.name,toName:feed.stops.get(b.stopId)!.name,departure:fmt(a.departure),arrival:fmt(b.arrival),departureMinutes:a.departure,arrivalMinutes:b.arrival,shape:feed.shapes.get(t.shapeId)||r.shape};
 }
-export async function planTrip(params:{from:string;to:string;date:string;time:string}):Promise<PlanResponse>{
- const feed=await getFeed();const {from,to,date,time}=params;const min=mins(`${time}:00`);
+export async function planTrip(params:{from:string;to:string;date:string;time:string},sample=false):Promise<PlanResponse>{
+ const feed=sample?sampleFeed():await getFeed();const {from,to,date,time}=params;const min=mins(`${time}:00`);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time)||min<0||min>=1440)throw Error('Choose a valid date and time.');
  if(!feed.stops.has(from)||!feed.stops.has(to)||from===to)throw Error('Choose two different bus stops from the map.');
  const start=feed.network.calendarStart,end=feed.network.calendarEnd;

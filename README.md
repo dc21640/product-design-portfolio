@@ -158,7 +158,7 @@ These are **interactive local-first MVPs**, not static visual mockups. They intr
 - Drag cards with mouse or touch. Focus a card and press **arrow keys** to nudge it; **Delete/Backspace** removes it from the board.
 - Create and rename boards, delete a board, and edit notes in the inspector.
 - Import JPG, PNG and other browser-supported image types; imports are resized into smaller JPEGs and stored **only in localStorage** with the board data. Browser storage limits apply.
-- Export a moodboard as structured JSON that includes references and layout positions. This is **not** a publicly hosted, collaborative or image-rendered export.
+- Export a moodboard as structured JSON that includes references and layout positions. PNG image export and editable JSON export are supported; neither creates a hosted or collaborative board.
 
 ### Exposure — `/lab/exposure`
 
@@ -210,3 +210,16 @@ Run `npm run test:design` for the dependency-free integration checks in addition
 ## V9 — Homepage typography and Muse restoration
 
 The homepage now uses a consistent sans-serif headline and restrained responsive spacing. Its project index links directly to all four products, including Muse, and each project retains its own case study and app route. See [docs/UPDATE-V9.md](docs/UPDATE-V9.md) for the minimal update instructions, testing notes, and Vercel deployment steps.
+
+
+## Application redesign and QA (December 2026)
+
+The four app routes now open directly into their working interfaces. Exposure uses Library → Review → Delivery; Muse opens a full-composition discovery feed and supports bounded canvas editing with undo/redo; TransitFlow has a map-first From/To planner and an explicitly synthetic outage sample; Clarity opens a question-first workspace with collapsible sources and saved citation context.
+
+App CSS is owned by `app/exposure.css`, `app/muse.css`, `app/transitflow.css`, and `app/clarity.css`. Shared product chrome and screenshot presentation live in `app/creative-polish.css`; legacy app rules were removed from the global and interaction stylesheets.
+
+Third-party editorial photo sources and license links are recorded in [IMAGE-CREDITS.md](docs/IMAGE-CREDITS.md). They are sample content, not the portfolio owner's photographs. Legacy assets remain bundled for persisted sessions.
+
+Run `npm run test:all`, `npm run build`, then `npm run test:browser`. Browser tests use a fresh headless Chrome profile (`@playwright/test`, Chrome channel), never a personal browser. Install Google Chrome or change the Playwright channel to an installed browser. Set `PORTFOLIO_BASE_URL` to test an already running server. The default starts/uses the production server at 127.0.0.1:3000. Screenshots are under `public/design-review/`, browser and accessibility reports under `docs/qa/`.
+
+All seven requested viewport sizes and complete task journeys are covered. The GTFS sample is generated from `lib/transit-fixture.ts` and validated through the same trip-planning engine; its times, coordinates, and route names are synthetic and unsuitable for travel. Published GTFS endpoints and calculations remain available without the `sample=1` query.

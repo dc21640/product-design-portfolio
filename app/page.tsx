@@ -7,7 +7,7 @@ import { projects } from "@/lib/site";
 // and each card links to both the case study and the working app.
 export default function Home() {
   return (
-    <main id="main">
+    <main id="main" tabIndex={-1}>
       <section className="home-hero refined-hero shell" aria-labelledby="home-title">
         <p className="refined-availability"><span className="refined-availability-dot" aria-hidden="true"/> Open to Summer 2027 internships.</p>
         <div className="refined-hero-grid">

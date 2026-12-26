@@ -2,7 +2,7 @@
 const fs=require('node:fs');const path=require('node:path');const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');const read=(p)=>fs.readFileSync(path.join(root,p),'utf8');
 const data=read('lib/creative-data.ts');
-const visuals=[...data.matchAll(/src:'(\/demo-media\/[^']+)'/g)].map(m=>m[1]);
+const visuals=[...data.matchAll(/src:'(\/(?:demo-media|editorial)\/[^']+)'/g)].map(m=>m[1]);
 assert.ok(visuals.length>=20,'Expected visual and exposure demo image entries');
 for(const asset of new Set(visuals))assert.ok(fs.existsSync(path.join(root,'public',asset)),'Missing demo asset '+asset);
 for(const slug of ['clarity-ai','transitflow','muse','exposure']){

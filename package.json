@@ -10,20 +10,26 @@
     "test:gtfs": "node tests/gtfs-fixture.cjs",
     "test:creative": "node tests/creative-checks.cjs",
     "test:design": "node tests/design-qa.cjs",
-    "test:case-study": "node tests/case-study-quality.cjs"
+    "test:case-study": "node tests/case-study-quality.cjs",
+    "test:browser": "playwright test",
+    "test:all": "npm run lint && npm run test:gtfs && npm run test:creative && npm run test:design && npm run test:case-study",
+    "test:lighthouse": "node tests/lighthouse.mjs"
   },
   "dependencies": {
+    "fflate": "^0.8.2",
+    "leaflet": "^1.9.4",
     "next": "15.5.29",
     "react": "19.1.10",
-    "react-dom": "19.1.10",
-    "leaflet": "^1.9.4",
-    "fflate": "^0.8.2"
+    "react-dom": "19.1.10"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/leaflet": "^1.9.17",
     "@types/node": "^22.0.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "typescript": "^5.9.0",
-    "@types/leaflet": "^1.9.17"
+    "lighthouse": "^13.9.1",
+    "typescript": "^5.9.0"
   }
 }

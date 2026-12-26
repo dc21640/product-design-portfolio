@@ -5,7 +5,7 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "About" };
 export default function About() {
-  return <main id="main" className="about-page shell">
+  return <main id="main" tabIndex={-1} className="about-page shell">
     <Link className="back-link" href="/#work"><ArrowLeft size={17}/> Selected work</Link>
     <div className="about-layout">
       <div className="about-heading"><p className="kicker">ABOUT / DAVEN CORRIELUS</p><h1>Engineer by training.<br/><em>Designer by curiosity.</em></h1></div>

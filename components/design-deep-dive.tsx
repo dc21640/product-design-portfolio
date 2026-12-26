@@ -3,18 +3,6 @@ import type { FocusProject } from '@/lib/design-evidence';
 import { focusEvidence } from '@/lib/design-evidence';
 import { getProject } from '@/lib/site';
 
-function LayoutSketch({type}:{type: 'chat'|'search'|'evidence'|'feed'|'folders'|'canvas'}) {
-  // Purpose-built UI schematics reconstructed to explain product alternatives, not historic Figma screenshots.
-  return <div className={`decision-sketch sketch-${type}`} aria-hidden="true">
-    {type === 'chat' && <><div className="sketch-top"/><div className="sketch-chat-bubble"/><div className="sketch-chat-bubble secondary"/><div className="sketch-input"/></>}
-    {type === 'search' && <><div className="sketch-search"/><div className="sketch-search-result"/><div className="sketch-search-result short"/><div className="sketch-search-result"/></>}
-    {type === 'evidence' && <><div className="sketch-sidebar"/><div className="sketch-answer"><span/><span/><span/></div><div className="sketch-source"><span/><span/><span/></div></>}
-    {type === 'feed' && <><div className="sketch-tile one"/><div className="sketch-tile two"/><div className="sketch-tile three"/><div className="sketch-tile four"/></>}
-    {type === 'folders' && <><div className="sketch-folder"/><div className="sketch-folder"/><div className="sketch-folder"/></>}
-    {type === 'canvas' && <><div className="sketch-pin first"/><div className="sketch-pin second"/><div className="sketch-note"/><div className="sketch-line"/></>}
-  </div>;
-}
-
 export function DesignDeepDive({slug}:{slug: FocusProject}) {
   const project=focusEvidence[slug];
   const caseStudy=getProject(slug)!;
@@ -34,10 +22,10 @@ export function DesignDeepDive({slug}:{slug: FocusProject}) {
       <p className="kicker">EXPLORING APPROACHES</p>
       <h2>Show the alternatives, not just the final screen.</h2>
       <p>{project.hypothesis}</p>
-      <p className="artifact-disclosure">These simplified diagrams reconstruct the product directions considered during prototyping; they are explanatory artifacts, not original dated sketches or user-tested variants.</p>
+
       <div className="design-alternatives">{project.options.map(opt=><article key={opt.id} className={`design-option ${opt.status==='Chosen direction'?'design-option-chosen':''}`}>
         <div className="design-option-head"><span>ROUTE {opt.id}</span><span>{opt.status}</span></div>
-        <LayoutSketch type={opt.type}/><div className="design-option-copy"><h3>{opt.name}</h3><details className="decision-disclosure" open={opt.status==='Chosen direction'}><summary>Why this direction?</summary><div><p><strong>What works:</strong> {opt.strength}</p><p><strong>Tradeoff:</strong> {opt.weakness}</p></div></details></div>
+        <div className="design-option-copy"><h3>{opt.name}</h3><details className="decision-disclosure" open={opt.status==='Chosen direction'}><summary>Why this direction?</summary><div><p><strong>What works:</strong> {opt.strength}</p><p><strong>Tradeoff:</strong> {opt.weakness}</p></div></details></div>
       </article>)}</div>
     </section>
     <section tabIndex={-1} className="case-section" id="workflow">

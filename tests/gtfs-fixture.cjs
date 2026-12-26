@@ -2,7 +2,8 @@ const fs=require('fs');const path=require('path');const ts=require('typescript')
 const filepath=path.join(__dirname,'../lib/gtfs-server.ts');
 const src=fs.readFileSync(filepath,'utf8')+'\nexport function __testParse(files,url){return parse(files,url)};export function __testSet(value){memo=Promise.resolve(value);created=Date.now()}';
 const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-const testModule={exports:{}};const load=(id)=>id==='server-only'?{}:id==='fflate'?{strFromU8:(bytes)=>Buffer.from(bytes).toString('utf8'),unzipSync(){throw Error('Not used by fixture')}}:require(id);
+const fixtureModule={exports:{}};new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,'../lib/transit-fixture.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(fixtureModule,fixtureModule.exports);
+const testModule={exports:{}};const load=(id)=>id==='./transit-fixture'?fixtureModule.exports:id==='server-only'?{}:id==='fflate'?{strFromU8:(bytes)=>Buffer.from(bytes).toString('utf8'),unzipSync(){throw Error('Not used by fixture')}}:require(id);
 new Function('require','module','exports',js)(load,testModule,testModule.exports);
 const api=testModule.exports;
 const files={};function add(name,rows){files[name]=Buffer.from(rows.join('\n')+'\n');}
@@ -18,5 +19,6 @@ async function main(){const parsed=api.__testParse(files,'https://example.test/g
  const transfer=await api.planTrip({from:'A',to:'D',date:'2026-11-12',time:'08:55'});assert.equal(transfer.options[0].transfers,1);assert.equal(transfer.options[0].arrival,'09:42');
  const fail=await api.planTrip({from:'D',to:'A',date:'2026-11-12',time:'08:00'});assert.equal(fail.options.length,0);
  const out=await api.planTrip({from:'A',to:'B',date:'2027-01-20',time:'09:00'});assert.match(out.message,/covers/);
+ const sample=await api.getNetwork(true);assert.match(sample.notice,/not valid for travel/i);assert.equal(sample.stops.length,4);const sampleTrip=await api.planTrip({from:'A',to:'D',date:'2026-11-12',time:'08:55'},true);assert.equal(sampleTrip.options[0].arrival,'09:42');assert.equal(sampleTrip.options[0].transfers,1);
  console.log('GTFS fixture tests passed: published geometry, 4 stops, direct service, single transfer, unavailable direction, stale-date boundary.');}
 main().catch(e=>{console.error(e);process.exit(1)});

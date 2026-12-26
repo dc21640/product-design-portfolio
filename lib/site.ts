@@ -121,14 +121,14 @@ export const projects: Project[] = [
       {title:"Earn trust through simple storage",description:"Personal imports and board edits stay on the device, with PNG and JSON exports for portability.",tradeoff:"No account sync, public gallery links or live collaboration yet. The app says so rather than suggesting otherwise."}
     ],
     iterations: [
-      {before:"The cover wordmark overlapped a decorative collage, making the product name hard to read.",after:"Muse has a dedicated high-contrast title panel beside a separate visual board preview, including at narrow phone widths.",why:"A project cover should first identify the work, then invite exploration."},
+      {before:"The cover wordmark overlapped a decorative collage, making the product name hard to read.",after:"Muse uses an actual responsive screenshot of the discovery feed, with intrinsic-ratio images and compact navigation.",why:"A project cover should first identify the work, then invite exploration."},
       {before:"A gallery tile offered saving without much context about the reference.",after:"Each image opens an accessible detail view with its title, category, tags and attribution before saving.",why:"Give people enough context to decide whether a visual belongs on a board."},
-      {before:"A decorative hero did not explain where a first-time visitor should go.",after:"A compact onboarding card connects Discover, Boards and Studio, with a direct Open Studio action.",why:"A creative tool still needs an obvious next step."},
+      {before:"A decorative hero did not explain where a first-time visitor should go.",after:"Discover, Boards, and Canvas are available in compact navigation; the feed starts immediately below search.",why:"A creative tool still needs an obvious next step."},
       {before:"Pointer interactions excluded keyboard-only users.",after:"Canvas cards can be selected and nudged with arrow keys, and removed from the keyboard.",why:"A productive tool should support different input methods."}
     ],
     testing: "Planned: observe whether new users can save a visual, create a board, arrange two images and a note, and export without instruction. No user testing has been conducted yet.",
     testTasks: ["Open a gallery image, inspect its metadata and find another by keyword", "Save it to a new board and add a note", "Rearrange two objects with keyboard or pointer", "Export the board and locate the downloaded file"],
-    boundaries: "This is a browser-local MVP. Sample visuals are authored graphic compositions and attributed demo photographs. Personal uploads are compressed and saved locally; storage quotas apply. There are no accounts, cloud sync, sharing permissions or AI-generated image search."
+    boundaries: "This is a browser-local MVP. Sample visuals are authored graphic compositions and credited editorial photographs. Personal uploads are compressed and saved locally; storage quotas apply. There are no accounts, cloud sync, sharing permissions or AI-generated image search."
   },
   {
     slug: "exposure",
@@ -143,7 +143,7 @@ export const projects: Project[] = [
     tools: "React, TypeScript, IndexedDB, fflate ZIP export, accessible keyboard controls",
     timeline: "2026 — ongoing",
     question: "How might a photographer move through hundreds of images and client decisions without losing the thread?",
-    approach: "Exposure is organized around three distinct jobs: inspect the library, review and cull one frame at a time, then simulate a client's approve/request-changes workflow. Files are imported privately in the browser and selected images can be exported as an actual ZIP with a CSV manifest.",
+    approach: "Exposure is organized around three distinct jobs: inspect the library, review and cull one frame at a time, then prepare a delivery with an optional client approval preview. Files are imported privately in the browser and selected images can be exported as an actual ZIP with a CSV manifest.",
     experience: [
       {step:"01", title:"Bring in the shoot",description:"Import JPG, PNG and other supported image files. A concise collection summary shows which images need attention."},
       {step:"02", title:"Edit without interruption",description:"Use a focused photo viewer with keyboard navigation, star ratings, a pick shortcut and a filmstrip."},
@@ -151,13 +151,13 @@ export const projects: Project[] = [
     ],
     decisions: [
       {title:"Put the image first",description:"The review screen is intentionally dark and visually quiet so images—not interface chrome—hold attention.",tradeoff:"Compact dark controls require rigorous contrast, visible focus states and clearly labeled actions."},
-      {title:"Separate culling and client review",description:"A photographer's rating and pick decisions live in Review; approval and feedback belong in Proofing.",tradeoff:"The app has two deliberate modes instead of one screen full of mixed actions."},
+      {title:"Separate culling and client review",description:"A photographer's rating and pick decisions live in Review; approval and feedback live in an optional Delivery disclosure.",tradeoff:"Library, Review, and Delivery form a single sequence; client review is secondary."},
       {title:"Make export real",description:"A ZIP contains the selected images, a manifest and a readme; original uploads are stored in IndexedDB rather than sent to a server.",tradeoff:"Proofing is a local simulation, not a shareable client portal. Multi-device access and permission models require a backend."}
     ],
     iterations: [
-      {before:"Important actions were distributed across modes without a clear order.",after:"A four-step strip guides Import → Rate and select → Client preview → Export, while a first-pass action takes users to the next unrated photo.",why:"Make the workflow legible before asking users to learn individual controls."},
+      {before:"Important actions were distributed across modes without a clear order.",after:"Three stages guide Library → Review → Delivery. Favorites define the selected set; client approval is optional in Delivery.",why:"Make the workflow legible before asking users to learn individual controls."},
       {before:"Proofing could open an unfiltered gallery when no photos had been picked.",after:"Proofing shows only selected frames and an actionable empty state when there are no picks.",why:"Keep the client's view consistent with the photographer's selection decisions."},
-      {before:"The cover relied on a small mock interface to explain the product.",after:"A high-contrast Exposure title leads the composition, with a separate image-review preview to establish context.",why:"Improve scannability for recruiters and preserve the emotional impact of photographs."},
+      {before:"The cover relied on a small mock interface to explain the product.",after:"A real screenshot of the redesigned Library shows full-frame street photographs and the three-stage navigation.",why:"Improve scannability for recruiters and preserve the emotional impact of photographs."},
       {before:"A static export button would overpromise delivery.",after:"Actual selected files and review metadata are packaged in the browser.",why:"Make a polished interaction complete the real job-to-be-done."}
     ],
     testing: "Planned: ask photographers to import a small shoot, choose three selects, then have a second tester act as client and request one change. No external client testing has yet taken place.",

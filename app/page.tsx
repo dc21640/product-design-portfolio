@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ProjectCard } from "@/components/project-preview";
+import { SelectedWork } from "@/components/selected-work";
+import "./selected-work.css";
 import { ArrowRight, ArrowUpRight } from "@/components/icons";
 import { projects } from "@/lib/site";
 
@@ -36,15 +37,7 @@ export default function Home() {
         </nav>
       </section>
 
-      <section className="work-section" id="work" tabIndex={-1} aria-labelledby="work-title">
-        <div className="shell">
-          <div className="section-intro"><h2 id="work-title">Selected work</h2><p>Independent projects, designed and built.</p></div>
-          <div className="featured-projects">
-            {projects.map(project => <ProjectCard key={project.slug} project={project}/>)}
-          </div>
-          <p className="work-note"><span aria-hidden="true">ⓘ</span> These are independent MVPs in progress. Each case study explains what works, what remains experimental, and what still needs real user testing.</p>
-        </div>
-      </section>
+      <SelectedWork />
 
     </main>
   );

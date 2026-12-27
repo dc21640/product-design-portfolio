@@ -3,3 +3,27 @@
 @media(max-width:768px){.tf-head{gap:16px;padding:16px;flex-wrap:wrap;}.tf-head>span{display:none;}.tf-head small{font-size:11px;}.tf-layout{height:calc(100dvh - 188px);min-height:620px;}.tf-side{left:16px;right:16px;top:auto;bottom:16px;width:auto;max-height:34%;border-radius:8px 8px 4px 4px;}.tf-side.is-expanded{max-height:78%;}.tf-sheet-toggle{display:flex!important;width:100%;border:0!important;justify-content:center;background:#edf4ee!important;border-radius:0!important;font-size:12px!important;}.tf-sheet-content{padding:16px;max-height:calc(34dvh - 100px);}.tf-side.is-expanded .tf-sheet-content{max-height:calc(70dvh - 100px);}.tf-sheet-content h2{font-size:20px;margin-bottom:16px;}.tf-reset{right:16px;top:16px;}.tf-geographic-map .leaflet-control-zoom{margin-bottom:340px;}.tf-geographic-map .leaflet-control-attribution{font-size:9px;}}
 
 .tf-tile-error{position:absolute;right:16px;top:64px;z-index:2;background:#fff4de;color:#66502a;font-size:12px;max-width:260px;padding:12px;border:1px solid #ddc799;}
+/* Searchable stop selection stays inside the existing scrollable trip planner. */
+.tf-stop-combobox{display:grid;gap:8px;}
+.tf-stop-input-row{display:flex;align-items:stretch;gap:4px;}
+.tf-stop-input-row input{flex:1;min-width:0;}
+.tf-stop-input-row button{flex-shrink:0;min-width:44px;min-height:44px;padding:8px;}
+.tf-stop-clear{font-size:22px;line-height:1;}
+.tf-stop-toggle{font-size:20px;line-height:1;}
+.tf-stop-selection{font-size:12px;color:#45675b;line-height:1.55;margin:0;overflow-wrap:anywhere;}
+.tf-stop-selection strong,.tf-stop-selection span{display:block;}
+.tf-stop-selection strong{font-weight:500;color:#244639;}
+.tf-stop-error{font-size:12px;line-height:1.6;color:#8a3025;margin:0;}
+.tf-stop-input-row input[aria-invalid=true]{border-color:#a84435;}
+.tf-stop-popup{border:1px solid #b6ccc0;border-radius:4px;background:#fff;overflow:hidden;}
+.tf-stop-result-count{margin:0;padding:10px 12px;border-bottom:1px solid #dfebe3;font-size:12px;line-height:1.5;color:#45675b;}
+.tf-stop-popup ul{list-style:none;margin:0;padding:0;max-height:min(240px,36dvh);overflow-y:auto;overscroll-behavior:contain;scroll-padding:4px;}
+.tf-stop-popup li{display:grid;gap:4px;min-height:56px;padding:10px 12px;border-bottom:1px solid #dfebe3;cursor:pointer;overflow-wrap:anywhere;}
+.tf-stop-popup li:last-child{border-bottom:0;}
+.tf-stop-popup li strong{font-size:14px;font-weight:550;line-height:1.5;}
+.tf-stop-popup li span{font-size:12px;line-height:1.5;color:#45675b;}
+.tf-stop-popup li:hover,.tf-stop-popup li.is-active{background:#e5f0eb;}
+.tf-stop-popup li.is-active{box-shadow:inset 3px 0 #17654e;}
+.tf-stop-no-results{font-size:13px;line-height:1.6;margin:0;padding:12px;color:#45675b;overflow-wrap:anywhere;}
+.tf-selection-notice{margin:0;font-size:12px;line-height:1.6;color:#245c47;overflow-wrap:anywhere;}
+@media(max-width:375px){.tf-stop-input-row{gap:2px;}.tf-stop-input-row input{padding-inline:8px;}}

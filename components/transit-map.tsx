@@ -2,6 +2,7 @@
 
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import type * as Leaflet from 'leaflet';
+import {TransitStopCombobox} from '@/components/transit-stop-combobox';
 import type {MapRoute,MapStop,NetworkResponse,PlanResponse,TripOption} from '@/lib/gtfs-public';
 
 const BLACKSBURG_CODES=new Set(['BMR','CAS','CRB','CRC','HDG','HWA','HWB','HWC','HXP','HXS','NMG','PHB','PHD','PRG','SMA','SME','SMS','TCP','TCR','UCB']);
@@ -40,6 +41,9 @@ export function TransitMap(){
   const [stopQuery,setStopQuery]=useState('');
   const [selectedStop,setSelectedStop]=useState<string|null>(null);
   const [from,setFrom]=useState('');const [to,setTo]=useState('');
+  const [selectionAttempted,setSelectionAttempted]=useState(false);
+  const [selectionRevision,setSelectionRevision]=useState(0);
+  const [selectionNotice,setSelectionNotice]=useState('');
   const [date,setDate]=useState('');const [time,setTime]=useState('');
   const [planning,setPlanning]=useState(false);
   const [plan,setPlan]=useState<PlanResponse|null>(null);
@@ -54,7 +58,7 @@ export function TransitMap(){
   const networkRequest=useRef(0);
 
   const reload=useCallback(async()=>{
-    setLoading(true);setProblem('');const request=++networkRequest.current;
+    setLoading(true);setProblem('');setSelectionNotice('');setSelectionAttempted(false);const request=++networkRequest.current;
     try{
       const result=await fetch('/api/transit/network',{cache:'no-store',signal:AbortSignal.timeout(12000)});
       const body=await result.json();if(!result.ok)throw Error(body.error||'Schedule feed unavailable');
@@ -69,8 +73,9 @@ export function TransitMap(){
   const relevantRouteIds=useMemo(()=>new Set(routes.map(r=>r.id)),[routes]);
   const stops=useMemo(()=>data?.stops.filter(s=>s.routeIds.some(id=>relevantRouteIds.has(id)))||[],[data,relevantRouteIds]);
   const stopIndex=useMemo(()=>new Map(stops.map(s=>[s.id,s])),[stops]);
-  const duplicateNames=useMemo(()=>{const counts=new Map<string,number>();for(const s of stops)counts.set(s.name,(counts.get(s.name)||0)+1);return counts;},[stops]);
-  const stopLabel=(s:MapStop)=>`${s.name}${(duplicateNames.get(s.name)||0)>1?` (stop ${s.id})`:''}`;
+  const fromError=selectionAttempted&&!stopIndex.has(from)?'Choose an origin from the stop list.':'';
+  const toError=selectionAttempted&&!stopIndex.has(to)?'Choose a destination from the stop list.':from&&from===to?'Origin and destination must be different stops.':'';
+  const selectionResetKey=`${selectionRevision}:${data?.feedUpdatedAt??''}`;
   const routeIndex=useMemo(()=>new Map(routes.map(r=>[r.id,r])),[routes]);
   const activeRoute=routeIndex.get(routeId);
   const shownStops=useMemo(()=>routeId==='all'?stops:stops.filter(s=>s.routeIds.includes(routeId)),[stops,routeId]);
@@ -81,7 +86,7 @@ export function TransitMap(){
   },[stopQuery,stops]);
   const chosen=plan?.options[selectedOption];
   const fastest=plan?.options.length?Math.min(...plan.options.map(o=>o.durationMin)):0;
-  async function loadSample(){networkRequest.current++;setLoading(true);setProblem('');requestId.current++;setPlan(null);try{const res=await fetch('/api/transit/network?sample=1');if(!res.ok)throw Error('Sample unavailable');setData(await res.json());setSample(true);setFrom('A');setTo('D');setDate('2026-11-12');setTime('08:55');setRouteId('all');setExpanded(true);requestAnimationFrame(()=>{if(sheetRef.current){sheetRef.current.scrollTop=0;const details=sheetRef.current.querySelector('details');if(details)details.open=false;}});}catch{setProblem('The sample could not load. Please retry.');}finally{setLoading(false);}}
+  async function loadSample(){setSelectionNotice('');setSelectionAttempted(false);networkRequest.current++;setLoading(true);setProblem('');requestId.current++;setPlan(null);try{const res=await fetch('/api/transit/network?sample=1');if(!res.ok)throw Error('Sample unavailable');setData(await res.json());setSample(true);setFrom('A');setTo('D');setDate('2026-11-12');setTime('08:55');setRouteId('all');setExpanded(true);requestAnimationFrame(()=>{if(sheetRef.current){sheetRef.current.scrollTop=0;const details=sheetRef.current.querySelector('details');if(details)details.open=false;}});}catch{setProblem('The sample could not load. Please retry.');}finally{setLoading(false);}}
 
   useEffect(()=>{
     if(!div.current||map.current)return;
@@ -151,10 +156,11 @@ export function TransitMap(){
   },[chosen,stopIndex,mapReady]);
 
   function focusStop(stop:MapStop){setSelectedStop(stop.id);map.current?.setView([stop.lat,stop.lon],16,{animate:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});}
-  function chooseStop(id:string,which:'from'|'to'){if(which==='from')setFrom(id);else setTo(id);setPlan(null);setPlanError('');requestId.current++;}
-  async function searchTrip(e:FormEvent){e.preventDefault();setPlanError('');setPlan(null);
+  function chooseStop(id:string,which:'from'|'to'){setSelectionAttempted(false);setSelectionNotice('');if(which==='from')setFrom(id);else setTo(id);setPlan(null);setPlanError('');requestId.current++;}
+  async function searchTrip(e:FormEvent){e.preventDefault();setPlanError('');setPlan(null);setSelectionAttempted(true);
+    if(!stopIndex.has(from)||!stopIndex.has(to)){setPlanError('Choose both an origin and a destination from the stop list.');document.getElementById(!stopIndex.has(from)?'tf-from':'tf-to')?.focus();return;}
     if(!from||!to||!date||!time){setPlanError('Select a start, destination, date and time.');return;}
-    if(from===to){setPlanError('Choose two different stops.');return;}
+    if(from===to){setPlanError('Choose two different stops.');document.getElementById('tf-to')?.focus();return;}
     setPlanning(true);const request=++requestId.current;
     try{
       const q=new URLSearchParams({from,to,date,time,...(sample?{sample:'1'}:{})});const res=await fetch(`/api/transit/plan?${q.toString()}`,{cache:'no-store'});
@@ -184,9 +190,10 @@ export function TransitMap(){
       <button className="tf-reset" onClick={()=>{setRouteId('all');setSelectedStop(null);map.current?.setView(MAP_CENTER,13);}}>Reset map</button>
       <aside className={`tf-side ${expanded?'is-expanded':''}`} aria-label="Trip planner"><button className="tf-sheet-toggle" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?'Collapse directions ↓':'Plan your trip ↑'}</button>
        <div ref={sheetRef} className="tf-sheet-content"><h2>Where are you heading?</h2>
-       <form onSubmit={searchTrip} className="tf-trip-form"><label htmlFor="tf-from">From</label><select id="tf-from" value={from} onChange={e=>chooseStop(e.target.value,'from')} disabled={!data} required><option value="">Choose starting stop</option>{stops.map(s=><option key={s.id} value={s.id}>{stopLabel(s)}</option>)}</select>
-       <div className="tf-location-actions"><button type="button" onClick={locate} disabled={locating||!data}>{locating?'Locating…':'Use My Location'}</button><button type="button" onClick={()=>{requestId.current++;setFrom(to);setTo(from);setPlan(null);setPlanError('');}} disabled={!from&&!to} aria-label="Swap locations">⇅ Swap</button></div>
-       <label htmlFor="tf-to">To</label><select id="tf-to" value={to} onChange={e=>chooseStop(e.target.value,'to')} disabled={!data} required><option value="">Choose destination</option>{stops.map(s=><option key={s.id} value={s.id}>{stopLabel(s)}</option>)}</select>
+       <form onSubmit={searchTrip} className="tf-trip-form"><TransitStopCombobox id="tf-from" label="From" kind="origin" value={from} stops={stops} onChange={id=>chooseStop(id,'from')} disabled={loading||!stops.length} error={fromError} resetKey={selectionResetKey}/>
+       <div className="tf-location-actions"><button type="button" onClick={locate} disabled={locating||!data}>{locating?'Locating…':'Use My Location'}</button><button type="button" onClick={()=>{requestId.current++;setFrom(to);setTo(from);setPlan(null);setPlanError('');setSelectionAttempted(false);setSelectionRevision(value=>value+1);setSelectionNotice(`Swapped. Origin: ${stopIndex.get(to)?.name??'not selected'}. Destination: ${stopIndex.get(from)?.name??'not selected'}.`);}} disabled={!from&&!to} aria-label="Swap locations">⇅ Swap</button></div>
+       <TransitStopCombobox id="tf-to" label="To" kind="destination" value={to} stops={stops} onChange={id=>chooseStop(id,'to')} disabled={loading||!stops.length} error={toError} resetKey={selectionResetKey}/>
+       {selectionNotice&&<p className="tf-selection-notice" role="status">{selectionNotice}</p>}
        <div className="tf-date-grid"><label>Travel date<input id="tf-date" type="date" value={date} onChange={e=>{requestId.current++;setDate(e.target.value);setPlan(null);}} required/></label><label>Leave after · ET<input id="tf-time" type="time" value={time} onChange={e=>{requestId.current++;setTime(e.target.value);setPlan(null);}} required/></label></div><button className="tf-primary" type="submit" disabled={planning||!data}>{planning?'Finding routes…':'Find Routes'}</button></form>
        {locationError&&<p className="tf-alert" role="status">{locationError}</p>}{planError&&<p className="tf-alert" role="alert">{planError}</p>}
        {sample&&<p className="tf-sample">Sample scenario · synthetic timetable and stops, not valid for travel. Try Sample origin → Sample north stop at 08:55.</p>}

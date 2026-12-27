@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { ResearchSource, Evidence } from '@/lib/clarity-engine';
 import {exampleSources, exampleQuestions} from '@/lib/clarity-samples';
+import {CitationInspector} from '@/components/clarity-citation-inspector';
+import {findPassageRange} from '@/lib/clarity-passages';
 
 type Result={mode:'ai'|'evidence';answer:string;evidence:Evidence[];note:string;warning?:string};
 type Saved={id:string;question:string;answer:string;mode:string;date:string;result?:Result};
@@ -15,6 +17,10 @@ export function ClarityLab(){
  const [answer,setAnswer]=useState<Result|null>(null);
  const [activeSource,setActiveSource]=useState('S1');
  const [activeEvidenceIndex,setActiveEvidenceIndex]=useState(0);
+ const [inspectionIndex,setInspectionIndex]=useState<number|null>(null);
+ const [inspectionRequest,setInspectionRequest]=useState(0);
+ const citationTriggerRef=useRef<HTMLButtonElement|null>(null);
+ const inspectorId=useId();
  const [saved,setSaved]=useState<Saved[]>([]);
  const [view,setView]=useState<'ask'|'saved'>('ask');
  const [adding,setAdding]=useState(false);
@@ -54,6 +60,9 @@ export function ClarityLab(){
  const current=docs.find(d=>d.id===activeSource)||docs[0];
  const selectedEvidence=answer?.evidence[activeEvidenceIndex]?.sourceId===activeSource?answer?.evidence[activeEvidenceIndex]:answer?.evidence.find(e=>e.sourceId===activeSource);
  const isExample=(doc:ResearchSource)=>exampleSources.some(sample=>sample.id===doc.id&&sample.body===doc.body);
+ const inspectedEvidence=inspectionIndex!==null?answer?.evidence[inspectionIndex]:undefined;
+ const inspectedSource=docs.find(doc=>doc.id===inspectedEvidence?.sourceId);
+ const inspectedFictional=inspectedSource?isExample(inspectedSource):!!inspectedEvidence&&exampleSources.some(sample=>sample.id===inspectedEvidence.sourceId&&sample.title===inspectedEvidence.title&&findPassageRange(sample.body,inspectedEvidence.quote));
  const suggested=exampleQuestions.filter(item=>docs.some(doc=>doc.id===item.sourceId&&isExample(doc)));
  const noResults=answer?.mode==='evidence'&&!answer.evidence.length;
  const shown=docs.filter(d=>(d.title+' '+d.body).toLowerCase().includes(search.toLowerCase()));
@@ -83,7 +92,7 @@ export function ClarityLab(){
   if(query.length<3){setSearchError(query?'Use at least 3 characters to search your sources.':'Enter a question about the available sources.');questionRef.current?.focus();return;}
   if(!docs.length){setSearchError('Add a text source or load the fictional samples before searching.');return;}
   if(mode==='ai'&&!synthesisAvailable)return;
-  setQuestion(nextQuestion);setLoading(true);setLoadingMode(mode);setAnswer(null);
+  setInspectionIndex(null);setQuestion(nextQuestion);setLoading(true);setLoadingMode(mode);setAnswer(null);
   retryRef.current={question:nextQuestion,mode};
   const controller=new AbortController();requestRef.current=controller;
   const timeout=setTimeout(()=>controller.abort(),20000);
@@ -102,14 +111,26 @@ export function ClarityLab(){
   setDocs(prev=>[...prev,...missing]);setAnswer(null);setSearchError('');setQuestion(exampleQuestions[0].question);setNotice('Fictional sample documents loaded. Choose an example question to search.');
  }
  function saveCurrent(){if(!answer)return;setSaved(prev=>prev.some(s=>s.question===answeredQuestion&&s.answer===answer.answer)?prev.filter(s=>!(s.question===answeredQuestion&&s.answer===answer.answer)):[{id:makeId(),question:answeredQuestion,answer:answer.answer,mode:answer.mode,result:answer,date:new Date().toLocaleDateString()},...prev].slice(0,30));}
- function inspectSource(id:string,index?:number){if(!docs.some(doc=>doc.id===id)){setNotice('This original document is no longer in the library. Its saved excerpt is still shown above.');return;}setActiveSource(id);setActiveEvidenceIndex(index??answer?.evidence.findIndex(e=>e.sourceId===id)??0);setSidebar(true);requestAnimationFrame(()=>sourcePanelRef.current?.focus());}
+ function inspectSource(id:string,trigger:HTMLButtonElement,index?:number){
+  const targetIndex=index??answer?.evidence.findIndex(evidence=>evidence.sourceId===id)??-1;
+  if(!answer?.evidence[targetIndex]||answer.evidence[targetIndex].sourceId!==id)return;
+  citationTriggerRef.current=trigger;setActiveSource(id);setActiveEvidenceIndex(targetIndex);setSidebar(false);setInspectionIndex(targetIndex);setInspectionRequest(value=>value+1);
+ }
+ function closeInspection(){
+  setInspectionIndex(null);
+  requestAnimationFrame(()=>{
+   const trigger=citationTriggerRef.current;
+   if(trigger?.isConnected){trigger.focus({preventScroll:true});trigger.scrollIntoView({block:'nearest',behavior:'instant'});}
+   else resultRef.current?.focus();
+  });
+ }
  async function copyAnswer(){if(!answer)return;try{await navigator.clipboard.writeText(answer.answer+'\n\n'+answer.evidence.map(e=>`[${e.sourceId}] ${e.title}\n${e.quote}`).join('\n\n'));setNotice('Answer and citations copied.');}catch{setError('Clipboard unavailable. You can select and copy the answer text.');}}
- function highlight(body:string,quote?:string){if(!quote)return body;const index=body.indexOf(quote);return index<0?body:<>{body.slice(0,index)}<mark>{quote}</mark>{body.slice(index+quote.length)}</>;}
- function answerText(text:string){return text.split(/(\[[A-Za-z0-9_-]+\])/g).map((part,index)=>{const match=part.match(/^\[([A-Za-z0-9_-]+)\]$/);return match&&answer?.evidence.some(e=>e.sourceId===match[1])?<button className="cp-inline-citation" key={index} type="button" onClick={()=>inspectSource(match[1])} aria-label={`Inspect supporting source ${match[1]}`}>{part}</button>:part;});}
+ function highlight(body:string,quote?:string){if(!quote)return body;const range=findPassageRange(body,quote);return !range?body:<>{body.slice(0,range.start)}<mark>{body.slice(range.start,range.end)}</mark>{body.slice(range.end)}</>;}
+ function answerText(text:string){return text.split(/(\[[A-Za-z0-9_-]+\])/g).map((part,index)=>{const match=part.match(/^\[([A-Za-z0-9_-]+)\]$/);return match&&answer?.evidence.some(e=>e.sourceId===match[1])?<button className="cp-inline-citation" key={index} type="button" onClick={event=>inspectSource(match[1],event.currentTarget)} aria-controls={inspectorId} aria-expanded={!!inspectedEvidence&&inspectedEvidence.sourceId===match[1]} aria-label={`Inspect supporting source ${match[1]}`}>{part}</button>:part;});}
  function removeSource(id:string){setDocs(prev=>prev.filter(d=>d.id!==id));if(activeSource===id)setActiveSource(docs.find(d=>d.id!==id)?.id||'');setAnswer(null);}
  return <div className={`clarity-product ${sidebar?'has-sidebar':''}`} aria-label="Clarity AI research workspace">
-  <header className="cp-top"><strong>✳ Clarity <span>AI</span></strong><button ref={libraryButtonRef} aria-expanded={sidebar} onClick={()=>setSidebar(!sidebar)}>Research library</button><button className="cp-add" onClick={()=>{setSidebar(true);setAdding(true);}}>Add Sources +</button></header>
-  <div className="cp-layout"><section className="cp-work" aria-label="Research answers">
+  <header className="cp-top"><strong>✳ Clarity <span>AI</span></strong><button ref={libraryButtonRef} aria-expanded={sidebar} onClick={()=>{setInspectionIndex(null);setSidebar(!sidebar);}}>Research library</button><button className="cp-add" onClick={()=>{setInspectionIndex(null);setSidebar(true);setAdding(true);}}>Add Sources +</button></header>
+  <div className="cp-layout"><section className={`cp-work ${inspectedEvidence?'cp-work-inspecting':''}`} aria-label="Research answers">
    {view==='ask'?<><div className="cp-question-heading"><p className="cp-eyebrow">SOURCE-FIRST RESEARCH</p><h2>Find the passage behind the answer.</h2><p>Search the text in your notes and documents. Read matching passages, follow their citations, and save what matters.</p></div>
     <div className="cp-mode-note"><strong>Evidence retrieval comes first.</strong><p>{synthesisAvailable===null?'Checking optional synthesis availability. Evidence search works without an AI model.':synthesisAvailable?'Search returns source excerpts without an AI model. Optional AI synthesis is a separate action after you find evidence.':'AI synthesis is unavailable in this demo environment. Search returns source excerpts; it does not generate an answer.'}</p></div>
     <form className="cp-compose" onSubmit={e=>void ask(e)}><label className="cp-compose-label" htmlFor="clarity-question">Your research question</label><textarea ref={questionRef} id="clarity-question" value={question} onChange={e=>{setQuestion(e.target.value);setSearchError('');}} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();void ask();}}} aria-describedby="cp-search-help" aria-invalid={!!searchError} maxLength={1200} rows={3} placeholder="Ask a question about your sources…"/><div className="cp-compose-footer"><span>{docs.length} sources · {docs.some(isExample)?'Includes fictional samples':'Your collection'}</span><button className="cp-primary" disabled={loading} type="submit">{loading?'Searching…':'Search sources'} ↗</button></div></form>
@@ -118,15 +139,17 @@ export function ClarityLab(){
     {!answer&&!loading&&(!searchError||!docs.length)&&<section className="cp-initial" aria-label="Available source collection"><h3>{docs.some(isExample)?'Start with the fictional collection':'Your source collection'}</h3><p>{docs.some(isExample)?'These documents demonstrate the interface. They are invented examples, not interviews, research findings, or published references.':'Search your imported text. Only passages in this collection can be retrieved.'}</p><div className="cp-initial-sources">{docs.map(doc=><button key={doc.id} onClick={()=>{setActiveSource(doc.id);setSidebar(true);}}><strong>[{doc.id}] {doc.title}</strong><span>{isExample(doc)?'Fictional sample document':'Your document'} · Read source ↗</span></button>)}</div>{!docs.length&&<button onClick={loadSamples}>Load fictional samples</button>}</section>}
     {searchError&&<div className="cp-error" role="alert"><p>{searchError}</p>{retryRef.current&&<button disabled={loading} onClick={()=>{const retry=retryRef.current;if(retry)void ask(undefined,retry.mode,retry.question);}}>Try search again</button>}</div>}
     {error&&<p className="cp-error" role="alert">{error}</p>}
-    <div className="cp-results" ref={resultRef} tabIndex={-1} aria-live="polite" aria-busy={loading}>{loading?<div className="cp-loading" role="status"><strong>{loadingMode==='ai'?'Generating an AI synthesis…':'Searching your sources…'}</strong><p>{loadingMode==='ai'?'Only matching excerpts are sent to the model. Generated claims still need source verification.':'Looking for matching passages. No AI model is involved in evidence search.'}</p></div>:answer&&<>
+    <div className={`cp-inspection-layout ${inspectedEvidence?'is-inspecting':''}`} onKeyDown={event=>{if(event.key==='Escape'&&inspectedEvidence){event.preventDefault();event.stopPropagation();closeInspection();}}}><div className="cp-results" ref={resultRef} tabIndex={-1} aria-live="polite" aria-busy={loading}>{loading?<div className="cp-loading" role="status"><strong>{loadingMode==='ai'?'Generating an AI synthesis…':'Searching your sources…'}</strong><p>{loadingMode==='ai'?'Only matching excerpts are sent to the model. Generated claims still need source verification.':'Looking for matching passages. No AI model is involved in evidence search.'}</p></div>:answer&&<>
      <section className="cp-response" aria-labelledby="cp-response-title"><div className="cp-results-header"><div><p className="cp-eyebrow">{answer.mode==='ai'?'AI-GENERATED SYNTHESIS':'EVIDENCE SEARCH RESPONSE'}</p><h3 id="cp-response-title">{noResults?'No matching evidence found':answeredQuestion}</h3></div></div>
      <p className="cp-answer-notice">{answer.mode==='evidence'?'Evidence search only — no AI model was used for this response.':answer.note}</p>
      {answer.warning&&<p className="cp-error" role="status">{answer.warning}</p>}
      <p className="cp-answer-copy">{answerText(answer.answer)}</p>
      {noResults?<div className="cp-empty-actions"><p>Try words used in a source, choose an example question, or add a relevant document. Nothing has been inferred beyond the collection.</p><button onClick={()=>questionRef.current?.focus()}>Edit question</button><button onClick={()=>setSidebar(true)}>Review sources</button></div>:<div className="cp-answer-actions"><button onClick={copyAnswer}>Copy</button><button onClick={saveCurrent} aria-pressed={savedAnswer}>{savedAnswer?'Saved ✓':'Save answer'}</button><button onClick={()=>{setQuestion('');questionRef.current?.focus();setNotice('Ask another question about the same source collection.');}}>Ask Follow-Up</button>{synthesisAvailable&&answer.mode==='evidence'&&<button onClick={()=>void ask(undefined,'ai',answeredQuestion)}>Generate AI synthesis</button>}</div>}
      {synthesisAvailable&&!noResults&&answer.mode==='evidence'&&<p className="cp-search-help">Optional synthesis sends matching excerpts to Anthropic and generates a response. Verify its claims against the sources.</p>}</section>
-     {!!answer.evidence.length&&<section className="cp-evidence-section" aria-labelledby="cp-evidence-title"><h3 id="cp-evidence-title">Supporting evidence <span>({answer.evidence.length} {answer.evidence.length===1?'passage':'passages'})</span></h3><p>Quoted directly from your collection. Open a citation to inspect the passage in its original document.</p>{answer.evidence.map((ev,index)=><article className="cp-evidence-card" key={`${ev.sourceId}-${index}`}><div><strong>{ev.title}</strong><span>{docs.some(doc=>doc.id===ev.sourceId&&isExample(doc))?'Fictional sample':'Your document'}</span></div><blockquote className="cp-quoted-answer">“{ev.quote}”</blockquote><button className="cp-inline-citation" onClick={()=>inspectSource(ev.sourceId,index)} aria-label={`Inspect supporting source ${ev.sourceId}`}>[{ev.sourceId}] Read original source ↗</button></article>)}</section>}
+     {!!answer.evidence.length&&<section className="cp-evidence-section" aria-labelledby="cp-evidence-title"><h3 id="cp-evidence-title">Supporting evidence <span>({answer.evidence.length} {answer.evidence.length===1?'passage':'passages'})</span></h3><p>Quoted directly from your collection. Open a citation to inspect the passage in its original document.</p>{answer.evidence.map((ev,index)=><article className="cp-evidence-card" key={`${ev.sourceId}-${index}`}><div><strong>{ev.title}</strong><span>{docs.some(doc=>doc.id===ev.sourceId&&isExample(doc))?'Fictional sample':'Your document'}</span></div><blockquote className="cp-quoted-answer">“{ev.quote}”</blockquote><button className="cp-inline-citation" onClick={event=>inspectSource(ev.sourceId,event.currentTarget,index)} aria-controls={inspectorId} aria-expanded={inspectionIndex===index&&!!inspectedEvidence} aria-label={`Inspect supporting source ${ev.sourceId}`}>[{ev.sourceId}] Read original source ↗</button></article>)}</section>}
     </>}</div>
+    {inspectedEvidence&&answer&&inspectionIndex!==null&&<CitationInspector focusRequest={inspectionRequest} id={inspectorId} evidence={inspectedEvidence} source={inspectedSource} fictional={inspectedFictional} question={answeredQuestion} mode={answer.mode} index={inspectionIndex} total={answer.evidence.length} onClose={closeInspection} onNavigate={setInspectionIndex}/>}
+    </div>
    </>:<section className="cp-saved-view"><div className="cp-results-header"><h2>Saved research</h2><button onClick={()=>setView('ask')}>Ask a question</button></div>{saved.length?saved.map(s=><article key={s.id}><small>{s.mode==='ai'?'AI synthesis':'Evidence search'} · {s.date}</small><h3>{s.question}</h3><p>{s.answer}</p><button onClick={()=>{setQuestion(s.question);setAnsweredQuestion(s.question);setAnswer(s.result??null);setView('ask');}}>Open research</button><button onClick={()=>setSaved(prev=>prev.filter(x=>x.id!==s.id))}>Remove</button></article>):<div className="product-empty"><h3>No saved answers yet</h3><button onClick={()=>setView('ask')}>Ask your first question</button></div>}</section>}
    {notice&&<p className="cp-status" role="status">{notice}</p>}
   </section>

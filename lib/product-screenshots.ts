@@ -2,11 +2,11 @@ import type {Project} from '@/lib/site';
 export type ScreenshotAsset = {src:string; width:number; height:number; alt:string};
 export const productScreenshots: Record<Project['slug'], {desktop:ScreenshotAsset; mobile:ScreenshotAsset}> = {
  'clarity-ai': {
-  desktop:{src:'/product-previews/clarity-ai-desktop.webp',width:1520,height:854,alt:'Clarity AI evidence-search answer with a source citation and save controls. The quoted notes are explicitly fictional demo content.'},
-  mobile:{src:'/product-previews/clarity-ai-mobile.webp',width:686,height:894,alt:'Clarity AI mobile source excerpt with the supporting passage highlighted and full source disclosure. Fictional demonstration notes.'}
+  desktop:{src:'/product-previews/clarity-ai-evidence-desktop.webp',width:2480,height:1700,alt:'Clarity AI evidence-search answer with a source citation and save controls. The quoted notes are explicitly fictional demo content.'},
+  mobile:{src:'/product-previews/clarity-ai-evidence-mobile.webp',width:716,height:1760,alt:'Clarity AI mobile source excerpt with the supporting passage highlighted and full source disclosure. Fictional demonstration notes.'}
  },
  transitflow:{
-  desktop:{src:'/product-previews/transitflow-desktop.webp',width:2880,height:1746,alt:'TransitFlow map beside the complete origin, destination, date and departure-time planner. Synthetic sample scenario, not valid for travel.'},
+  desktop:{src:'/product-previews/transitflow-stops-desktop.webp',width:2880,height:1746,alt:'TransitFlow published-route map beside selected Blacksburg stops, their identifiers, and date and departure-time controls. Published schedules, not live tracking.'},
   mobile:{src:'/product-previews/transitflow-mobile.webp',width:750,height:1626,alt:'TransitFlow mobile map and scheduled route comparison with transfer details. Synthetic sample scenario, not valid for travel.'}
  },
  muse:{

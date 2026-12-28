@@ -41,7 +41,7 @@ export function CaseNavigation({ sections, slug }: { sections: Section[]; slug: 
   ));
 
   return <nav className="case-toc" aria-label="Case study sections">
-    <div className="case-toc-desktop"><p className="kicker">IN THIS CASE STUDY</p>{links}</div>
+    <div className="case-toc-desktop"><p className="kicker">In this case study</p>{links}</div>
     <details className="case-toc-mobile" ref={mobile} onKeyDown={event => {
       if (event.key === "Escape" && mobile.current?.open) {
         mobile.current.open = false;

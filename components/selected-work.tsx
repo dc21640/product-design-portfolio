@@ -2,7 +2,7 @@ import { ProductScreenshot } from "@/components/product-screenshot";
 import { productScreenshots } from "@/lib/product-screenshots";
 import Link from "next/link";
 import { ArrowUpRight } from "@/components/icons";
-import type { Project } from "@/lib/site";
+import {getProject, type Project} from "@/lib/site";
 
 // Homepage positioning only. Shared project metadata and case studies stay separate.
 const work: {
@@ -65,10 +65,13 @@ export function SelectedWork() {
                 className={`work-card work-card--${project.slug}`}
                 aria-labelledby={`title-${project.slug}`}
               >
-                <div className="work-card-copy">
+                <header className="work-card-heading">
                   {featured && <p className="work-card-featured-label">Featured project</p>}
                   <h3 id={`title-${project.slug}`}>{project.name}</h3>
                   <p className="work-card-headline">{project.headline}</p>
+                </header>
+                <div className="work-card-copy">
+                  <p className="work-card-summary">{getProject(project.slug)?.summary}</p>
                   <p className="work-card-status"><span aria-hidden="true" />Independent MVP · In progress</p>
                   <dl className="work-card-facts">
                     <div><dt>For</dt><dd>{project.audience}</dd></div>
@@ -90,9 +93,9 @@ export function SelectedWork() {
                 <div className="work-card-visual">
                   <figure>
                     <div className="work-card-preview">
-                      <ProductScreenshot {...productScreenshots[project.slug]} caseStudyHref={`/projects/${project.slug}`} sizes={featured ? "(max-width: 820px) 90vw, 720px" : "(max-width: 820px) 90vw, 600px"}/>
+                      <ProductScreenshot {...productScreenshots[project.slug]} caseStudyHref={`/projects/${project.slug}`} sizes={project.slug === "clarity-ai" ? "(max-width: 820px) 90vw, 1120px" : "(max-width: 820px) 90vw, 680px"}/>
                     </div>
-                    <figcaption>{featured ? "Inspect the answer. Follow the citation. Check the passage." : `${project.name} · Working prototype`}<ArrowUpRight size={16} /></figcaption>
+                    <figcaption>{featured ? "Evidence search with fictional sample notes." : `${project.name} · Interactive prototype`}<ArrowUpRight size={16} /></figcaption>
                   </figure>
                 </div>
               </article>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import { Navigation } from "@/components/navigation";
 import { Footer } from "@/components/footer";
 import { site } from "@/lib/site";
@@ -9,6 +10,8 @@ import "./hero-refinement.css";
 import "./portfolio-interactions.css";
 import "leaflet/dist/leaflet.css";
 
+const portfolioFont = localFont({src:"../public/fonts/geist-latin.woff2",weight:"100 900",display:"swap",variable:"--font-portfolio",adjustFontFallback:"Arial"});
+
 export const metadata: Metadata = {
   title: { default: `${site.name} — Product Design`, template: `%s — ${site.name}` },
   description: "A selection of product design explorations by Daven Corrielus. Thoughtful interfaces, engineering, and emerging technology.",
@@ -16,5 +19,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body id="top"><a className="skip-link" href="#main">Skip to content</a><Navigation/>{children}<Footer/></body></html>;
+  return <html lang="en" className={portfolioFont.variable}><body id="top"><a className="skip-link" href="#main">Skip to content</a><Navigation/>{children}<Footer/></body></html>;
 }

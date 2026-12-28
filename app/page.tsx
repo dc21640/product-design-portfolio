@@ -13,10 +13,10 @@ export default function Home() {
         <p className="refined-availability"><span className="refined-availability-dot" aria-hidden="true"/> Open to Summer 2027 internships.</p>
         <div className="refined-hero-grid">
           <div className="refined-hero-primary">
-            <h1 id="home-title">Product designer for <em>clearer workflows.</em></h1>
+            <h1 id="home-title">Product designer<br/><span>who builds.</span></h1>
           </div>
           <div className="refined-hero-introduction">
-            <p className="refined-hero-description">I’m Daven, an Industrial Engineering student at Virginia Tech with a minor in Computer Science. I design digital products and build working prototypes for research, transit, and creative work.</p>
+            <p className="refined-hero-description">I’m Daven, an Industrial Engineering student at Virginia Tech with a Computer Science minor. I design products and build the prototypes behind them.</p>
             <div className="refined-hero-actions">
               <Link className="button-primary" href="#work">View selected work <ArrowRight size={18}/></Link>
               <Link className="inline-link" href="/about">More about me <ArrowUpRight size={18}/></Link>
@@ -25,7 +25,6 @@ export default function Home() {
         </div>
 
         <nav className="refined-project-index" aria-label="Jump to a featured project">
-          <span className="refined-index-title">Jump to a project <span aria-hidden="true">↓</span></span>
           <div className="refined-index-links">
             {projects.map((project) => (
               <a key={project.slug} href={`#project-${project.slug}`}>

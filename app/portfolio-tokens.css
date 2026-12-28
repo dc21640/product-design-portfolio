@@ -1,0 +1,24 @@
+/* Portfolio brand tokens. Applications keep local product tokens inside .product-page. */
+:root {
+  --portfolio-bg:#111214;
+  --portfolio-surface:#191a1d;
+  --portfolio-elevated:#242529;
+  --portfolio-text:#f7f7f5;
+  --portfolio-body:#d0d0d2;
+  --portfolio-muted:#a6a6aa;
+  --portfolio-border:rgba(255,255,255,.12);
+  --portfolio-accent:#b5cabc;
+  --portfolio-accent-hover:#d1e0d6;
+  --portfolio-on-accent:#142119;
+  --canvas:var(--portfolio-bg); --surface:var(--portfolio-surface); --subtle:var(--portfolio-elevated);
+  --ink:var(--portfolio-text); --body:var(--portfolio-body); --secondary:var(--portfolio-muted);
+  --line:var(--portfolio-border); --accent:var(--portfolio-accent); --accent-hover:var(--portfolio-accent-hover);
+  --mint:#26362c; --max:1160px;
+  --font-app:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+  --text-hero:clamp(40px,5.3vw,72px); --text-page:clamp(32px,4.2vw,56px);
+  --text-section:clamp(28px,3vw,36px); --text-project:30px; --text-body:17px; --text-small:14px;
+  --space-1:8px; --space-2:12px; --space-3:16px; --space-4:24px;
+  --space-5:32px; --space-6:48px; --space-7:64px; --space-8:96px;
+  --radius-small:6px; --radius-media:8px; --radius-button:999px;
+  --focus-ring:#d1e0d6; --duration-fast:160ms; --ease-out:cubic-bezier(.2,.7,.2,1);
+}

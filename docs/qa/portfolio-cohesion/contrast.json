@@ -1,0 +1,127 @@
+[
+  {
+    "width": 320,
+    "selector": "#home-title",
+    "minimumContrast": 12.47
+  },
+  {
+    "width": 320,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 6.05
+  },
+  {
+    "width": 320,
+    "selector": ".hero-discipline",
+    "minimumContrast": 8.39
+  },
+  {
+    "width": 320,
+    "selector": ".refined-availability",
+    "minimumContrast": 7.68
+  },
+  {
+    "width": 320,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 6.81
+  },
+  {
+    "width": 390,
+    "selector": "#home-title",
+    "minimumContrast": 11.99
+  },
+  {
+    "width": 390,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 6.16
+  },
+  {
+    "width": 390,
+    "selector": ".hero-discipline",
+    "minimumContrast": 8.92
+  },
+  {
+    "width": 390,
+    "selector": ".refined-availability",
+    "minimumContrast": 7.84
+  },
+  {
+    "width": 390,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 7.83
+  },
+  {
+    "width": 768,
+    "selector": "#home-title",
+    "minimumContrast": 11.32
+  },
+  {
+    "width": 768,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 6.66
+  },
+  {
+    "width": 768,
+    "selector": ".hero-discipline",
+    "minimumContrast": 8.91
+  },
+  {
+    "width": 768,
+    "selector": ".refined-availability",
+    "minimumContrast": 9.41
+  },
+  {
+    "width": 768,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 9.63
+  },
+  {
+    "width": 1024,
+    "selector": "#home-title",
+    "minimumContrast": 14.39
+  },
+  {
+    "width": 1024,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 7.87
+  },
+  {
+    "width": 1024,
+    "selector": ".hero-discipline",
+    "minimumContrast": 10.12
+  },
+  {
+    "width": 1024,
+    "selector": ".refined-availability",
+    "minimumContrast": 10.74
+  },
+  {
+    "width": 1024,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 10.85
+  },
+  {
+    "width": 1440,
+    "selector": "#home-title",
+    "minimumContrast": 13.07
+  },
+  {
+    "width": 1440,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 9.58
+  },
+  {
+    "width": 1440,
+    "selector": ".hero-discipline",
+    "minimumContrast": 9.84
+  },
+  {
+    "width": 1440,
+    "selector": ".refined-availability",
+    "minimumContrast": 11.11
+  },
+  {
+    "width": 1440,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 10.87
+  }
+]

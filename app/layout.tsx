@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { Navigation } from "@/components/navigation";
 import { Footer } from "@/components/footer";
 import { site } from "@/lib/site";
+import "./portfolio-tokens.css";
 import "./globals.css";
 import "./creative-polish.css";
 import "./interview-ready.css";

@@ -1,10 +1,18 @@
 .sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 /* Shared product foundations. Each application owns one stylesheet. */
-.product-page {padding:0 0 48px;font-family:var(--font-app);font-size:16px;}
-.product-backbar {font-family:var(--font-portfolio),Arial,sans-serif;display:flex;align-items:center;gap:24px;min-height:48px;padding:8px 24px;color:#555e55;font-size:14px;border-bottom:1px solid var(--line);}
-.product-backbar span {margin-right:auto;color:#26352b;font-weight:650;}
-.product-backbar a {display:inline-flex;align-items:center;min-height:32px;}
-.product-page #app-workspace {max-width:1800px;margin:auto;}
+/* Explicit token boundary: portfolio dark chrome never recolors product workspaces. */
+.product-page {--canvas:#faf9f6;--surface:#fff;--subtle:#f0f2ed;--ink:#202420;--body:#444b46;--secondary:#606760;--line:#dedfd8;--accent:#285845;--accent-hover:#1c4333;--focus-ring:#285845;padding:0 0 48px;background:var(--portfolio-bg);font-family:var(--font-app);font-size:16px;}
+.product-backbar {font-family:var(--font-portfolio),Arial,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:88px;padding:12px max(40px,calc((100vw - 1160px)/2));background:var(--portfolio-bg);color:var(--portfolio-text);font-size:14px;border-bottom:1px solid var(--portfolio-border);}
+.product-backbar-context {min-width:0;}
+.product-backbar-context strong {font-weight:500;font-size:16px;}
+.product-backbar-context p {margin:4px 0 0;color:var(--portfolio-muted);font-size:14px;line-height:1.5;}
+.product-backbar-links {display:flex;gap:20px;flex-shrink:0;}
+.product-backbar-links a {display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--portfolio-body);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:6px;transition:color var(--duration-fast) var(--ease-out),text-decoration-color var(--duration-fast) var(--ease-out);}
+.product-backbar-links a:last-child {color:var(--portfolio-accent);}
+.product-backbar-links a:hover {color:var(--portfolio-text);text-decoration-color:currentColor;}
+.product-backbar a:focus-visible {outline-color:var(--portfolio-accent);}
+@media(max-width:1024px){.product-backbar{flex-wrap:wrap;gap:4px 24px;}.product-backbar-links{flex-wrap:wrap;gap:0 20px;}}
+.product-page #app-workspace {max-width:1800px;margin:auto;scroll-margin-top:72px;}
 .product-page :is(button,input,select,textarea,summary) {font:inherit;}
 .product-page :is(button,summary) {cursor:pointer;}
 .product-page :is(input,select,textarea) {max-width:100%;min-width:0;}
@@ -24,29 +32,24 @@
 .product-empty h2,.product-empty h3 {margin:0 0 8px;font-size:24px;}
 .product-empty button {margin-top:16px;}
 /* Unadorned screenshots are shared by homepage previews and case studies. */
-.app-preview {background:var(--subtle);border:1px solid var(--line);padding:24px;display:flex;flex-direction:column;justify-content:center;gap:16px;position:relative;}
-.app-preview>header {display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:650;color:#333e35;}
-.app-preview img {display:block;width:100%;height:auto;border:1px solid #c3c9c0;border-radius:4px;}
-
-
-
-
-
-.app-preview.project-art-large {padding:24px;min-height:0;}
+/* One image frame, never a card inside another card. */
+.app-preview {background:transparent;border:0;padding:0;display:flex;flex-direction:column;min-width:0;}
+.app-preview img {display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--radius-media);}
+.app-preview.project-art-large {padding:0;min-height:0;}
 .case-comparison {display:grid;grid-template-columns:minmax(0,1fr);gap:32px;}
 .case-comparison figure {margin:0;min-width:0;}
-.case-comparison img,.case-screen img {width:100%;height:auto;border:1px solid #d4d9d0;}
+.case-comparison img,.case-screen img {width:100%;height:auto;border:1px solid var(--line);border-radius:var(--radius-media);}
 .case-comparison figcaption,.case-screen figcaption {font-size:14px;color:var(--secondary);margin:12px 0;}
 .case-screen {margin:24px auto;max-width:390px;}
-@media(max-width:620px){.product-backbar{padding-inline:16px;gap:16px;}.product-backbar span{display:none;}.product-backbar a:last-child{margin-left:auto;}.app-preview,.app-preview.project-art-large{padding:16px;}.case-comparison{grid-template-columns:1fr;}.product-page :is(input,select,textarea){font-size:16px;}}
+@media(max-width:620px){.product-page #app-workspace{scroll-margin-top:64px;}.product-backbar{padding-inline:16px;gap:8px;}.product-backbar-context{width:100%;}.product-backbar-links{width:100%;justify-content:space-between;gap:4px;}.product-backbar-links a{font-size:13px;}.app-preview,.app-preview.project-art-large{padding:0;}.case-comparison{grid-template-columns:1fr;}.product-page :is(input,select,textarea){font-size:16px;}}
 @media(prefers-reduced-motion:reduce){.product-page *{transition:none!important;animation:none!important;scroll-behavior:auto!important;}}
 
 /* Authentic interface captures keep their natural ratio and remain inspectable. */
 .product-screenshot {width:100%;min-width:0;}
 .product-screenshot img {display:block;width:100%;height:auto;max-width:100%;object-fit:contain;}
 .screenshot-case-link {display:block;}
-.screenshot-case-link:focus-visible {outline:2px solid #276341;outline-offset:3px;}
+.screenshot-case-link:focus-visible {outline:2px solid var(--focus-ring);outline-offset:3px;}
 .screenshot-mobile {display:none;}
-.screenshot-inspect {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:10px 12px;background:#faf9f5;color:var(--accent);font-size:14px;line-height:1.5;text-decoration:underline;text-underline-offset:3px;}
-.screenshot-inspect:focus-visible {outline:2px solid #276341;outline-offset:-3px;}
+.screenshot-inspect {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:10px 12px;background:var(--canvas);color:var(--body);font-size:14px;line-height:1.5;text-decoration:underline;text-underline-offset:3px;}
+.screenshot-inspect:focus-visible {outline:2px solid var(--focus-ring);outline-offset:-3px;}
 @media(max-width:620px){.screenshot-desktop{display:none;}.screenshot-mobile{display:block;max-width:390px;margin-inline:auto;}}

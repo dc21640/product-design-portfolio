@@ -1,43 +1,43 @@
+import Image from "next/image";
 import Link from "next/link";
+import { AboutPreview } from "@/components/about-preview";
 import { SelectedWork } from "@/components/selected-work";
 import "./selected-work.css";
-import { ArrowRight, ArrowUpRight } from "@/components/icons";
-import { projects } from "@/lib/site";
+import { projects, site } from "@/lib/site";
 
-// Four real portfolio projects, including Muse. Each shortcut links to its card
-// and each card links to both the case study and the working app.
 export default function Home() {
   return (
-    <main id="main" tabIndex={-1}>
-      <section className="home-hero refined-hero shell" aria-labelledby="home-title">
-        <p className="refined-availability"><span className="refined-availability-dot" aria-hidden="true"/> Open to Summer 2027 internships.</p>
-        <div className="refined-hero-grid">
-          <div className="refined-hero-primary">
-            <h1 id="home-title">Product designer<br/><span>who builds.</span></h1>
+    <main id="main" tabIndex={-1} className="portfolio-home">
+      <section className="home-hero refined-hero" aria-labelledby="home-title">
+        <div className="hero-backdrop" aria-hidden="true">
+          <Image src="/editorial/street-3.jpg" alt="" fill priority sizes="100vw" quality={85}/>
+        </div>
+        <div className="shell hero-content">
+          <p className="hero-discipline">Product design &amp; engineering</p>
+          <h1 id="home-title">Complex workflows.<br/>Clear experiences.</h1>
+          <p className="refined-hero-description">I’m Daven, an Industrial Engineering student at Virginia Tech with a Computer Science minor. I design and build interactive products that make complex tasks feel clear.</p>
+          <div className="refined-hero-actions">
+            <Link className="button-primary hero-button" href="#work">View work</Link>
+            <a className="button-secondary hero-button" href={site.resumeUrl} target="_blank" rel="noopener noreferrer">Open resume<span className="sr-only"> (PDF, opens in a new tab)</span></a>
           </div>
-          <div className="refined-hero-introduction">
-            <p className="refined-hero-description">I’m Daven, an Industrial Engineering student at Virginia Tech with a Computer Science minor. I design products and build the prototypes behind them.</p>
-            <div className="refined-hero-actions">
-              <Link className="button-primary" href="#work">View selected work <ArrowRight size={18}/></Link>
-              <Link className="inline-link" href="/about">More about me <ArrowUpRight size={18}/></Link>
-            </div>
+          <div className="hero-footnote">
+            <p className="refined-availability"><span className="refined-availability-dot" aria-hidden="true"/> Open to Summer 2027 internships.</p>
+            <a className="hero-image-credit" href="/docs/image-credits.txt" target="_blank" rel="noopener noreferrer">Exposure sample collection · Photo by ayumi kubo<span className="sr-only"> (image credits, opens in a new tab)</span></a>
           </div>
         </div>
-
-        <nav className="refined-project-index" aria-label="Jump to a featured project">
-          <div className="refined-index-links">
-            {projects.map((project) => (
-              <a key={project.slug} href={`#project-${project.slug}`}>
-                {project.title}
-                <span className="refined-index-arrow" aria-hidden="true">↗</span>
-              </a>
-            ))}
-          </div>
-        </nav>
       </section>
 
+      <nav className="refined-project-index shell" aria-label="Jump to a featured project">
+        <div className="refined-index-links">
+          {projects.map((project) => (
+            <a key={project.slug} href={`#project-${project.slug}`}>
+              {project.title}<span className="refined-index-arrow" aria-hidden="true">↗</span>
+            </a>
+          ))}
+        </div>
+      </nav>
       <SelectedWork />
-
+      <AboutPreview />
     </main>
   );
 }

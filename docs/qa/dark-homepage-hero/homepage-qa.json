@@ -1,0 +1,57 @@
+[
+  {
+    "width": 320,
+    "violations": [],
+    "headline": {
+      "x": 16,
+      "y": 141,
+      "width": 288,
+      "height": 76.3125
+    },
+    "heroHeight": 488.765625
+  },
+  {
+    "width": 390,
+    "violations": [],
+    "headline": {
+      "x": 16,
+      "y": 141,
+      "width": 358,
+      "height": 80.1875
+    },
+    "heroHeight": 466.25
+  },
+  {
+    "width": 768,
+    "violations": [],
+    "headline": {
+      "x": 40,
+      "y": 161,
+      "width": 688,
+      "height": 109.0625
+    },
+    "heroHeight": 511.203125
+  },
+  {
+    "width": 1024,
+    "violations": [],
+    "headline": {
+      "x": 40,
+      "y": 169,
+      "width": 760,
+      "height": 115.03125
+    },
+    "heroHeight": 504.171875
+  },
+  {
+    "width": 1440,
+    "violations": [],
+    "headline": {
+      "x": 140,
+      "y": 177,
+      "width": 760,
+      "height": 152.625
+    },
+    "heroHeight": 561.765625
+  }
+]

@@ -1,0 +1,602 @@
+[
+  {
+    "route": "/",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/about",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/clarity-ai",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/transitflow",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/muse",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/exposure",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/clarity-ai",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/transitflow",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/muse",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/exposure",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/clarity-ai",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/muse",
+    "width": 320,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/about",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/clarity-ai",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/transitflow",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/muse",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/exposure",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/clarity-ai",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/transitflow",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/muse",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/exposure",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/clarity-ai",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/muse",
+    "width": 390,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/about",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/clarity-ai",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/transitflow",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/muse",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/exposure",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/clarity-ai",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/transitflow",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/muse",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/exposure",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/clarity-ai",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/muse",
+    "width": 768,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/about",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/clarity-ai",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/transitflow",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/muse",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/exposure",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/clarity-ai",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/transitflow",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/muse",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/exposure",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/clarity-ai",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/muse",
+    "width": 1024,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/about",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/clarity-ai",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/transitflow",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/muse",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/projects/exposure",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/clarity-ai",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/transitflow",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/muse",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/lab/exposure",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/clarity-ai",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  },
+  {
+    "route": "/study/muse",
+    "width": 1440,
+    "overflow": false,
+    "font": "portfolioFont, \"portfolioFont Fallback\", Arial, sans-serif",
+    "header": "rgb(17, 18, 20)",
+    "footer": "rgb(17, 18, 20)",
+    "body": "rgb(17, 18, 20)",
+    "violations": []
+  }
+]

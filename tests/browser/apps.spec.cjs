@@ -5,7 +5,11 @@ const slugs=['exposure','muse','transitflow','clarity-ai'];
 async function ready(page,slug){await page.goto('/lab/'+slug);await page.locator('#app-workspace').waitFor();if(slug==='exposure')await expect(page.getByText('Restoring your collection…')).toHaveCount(0);}
 async function sample(page){const details=page.locator('.tf-network');if(await details.count())await details.locator('summary').click();await page.getByRole('button',{name:'Explore sample scenario',exact:true}).click();await expect(page.locator('.tf-sample')).toBeVisible();}
 async function screenshot(page,slug,width,suffix=''){if(slug==='transitflow')await expect.poll(()=>page.locator('.leaflet-tile').evaluateAll(images=>images.every(i=>i.complete)),{timeout:12000}).toBe(true);fs.mkdirSync('public/design-review/after',{recursive:true});await page.screenshot({path:`public/design-review/after/${slug}-${width}${suffix}.png`});}
-async function geometry(page){const result=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,bad:[...document.querySelectorAll('#app-workspace img')].filter(i=>!i.classList.contains('leaflet-tile')&&getComputedStyle(i).display!=='none'&&(!i.complete||!i.naturalWidth)).map(i=>i.src)}));expect(result.overflow).toBe(false);expect(result.bad).toEqual([]);}
+async function geometry(page){
+ // Stage changes mount fresh lazy images. Wait for real readiness before judging the screenshot.
+ await page.locator('#app-workspace img:not(.leaflet-tile)').evaluateAll(images=>images.forEach(i=>{i.loading='eager';}));
+ await expect.poll(()=>page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,bad:[...document.querySelectorAll('#app-workspace img')].filter(i=>!i.classList.contains('leaflet-tile')&&getComputedStyle(i).display!=='none'&&(!i.complete||!i.naturalWidth)).map(i=>i.src)}))).toEqual({overflow:false,bad:[]});
+}
 for(const slug of slugs)for(const [width,height] of sizes)test(`${slug} visual ${width}x${height}`,async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width,height});await ready(page,slug);
  if(slug==='transitflow')await sample(page);

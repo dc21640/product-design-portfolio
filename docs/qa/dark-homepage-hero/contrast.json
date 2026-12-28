@@ -1,0 +1,127 @@
+[
+  {
+    "width": 320,
+    "selector": "#home-title",
+    "minimumContrast": 10.47
+  },
+  {
+    "width": 320,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 6.06
+  },
+  {
+    "width": 320,
+    "selector": ".hero-discipline",
+    "minimumContrast": 12.79
+  },
+  {
+    "width": 320,
+    "selector": ".refined-availability",
+    "minimumContrast": 9.88
+  },
+  {
+    "width": 320,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 10.21
+  },
+  {
+    "width": 390,
+    "selector": "#home-title",
+    "minimumContrast": 10.89
+  },
+  {
+    "width": 390,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 6.51
+  },
+  {
+    "width": 390,
+    "selector": ".hero-discipline",
+    "minimumContrast": 12.52
+  },
+  {
+    "width": 390,
+    "selector": ".refined-availability",
+    "minimumContrast": 9.55
+  },
+  {
+    "width": 390,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 10.35
+  },
+  {
+    "width": 768,
+    "selector": "#home-title",
+    "minimumContrast": 11
+  },
+  {
+    "width": 768,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 6.61
+  },
+  {
+    "width": 768,
+    "selector": ".hero-discipline",
+    "minimumContrast": 12.76
+  },
+  {
+    "width": 768,
+    "selector": ".refined-availability",
+    "minimumContrast": 11.28
+  },
+  {
+    "width": 768,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 11.08
+  },
+  {
+    "width": 1024,
+    "selector": "#home-title",
+    "minimumContrast": 14.64
+  },
+  {
+    "width": 1024,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 8.61
+  },
+  {
+    "width": 1024,
+    "selector": ".hero-discipline",
+    "minimumContrast": 10.93
+  },
+  {
+    "width": 1024,
+    "selector": ".refined-availability",
+    "minimumContrast": 11.81
+  },
+  {
+    "width": 1024,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 4.98
+  },
+  {
+    "width": 1440,
+    "selector": "#home-title",
+    "minimumContrast": 14.41
+  },
+  {
+    "width": 1440,
+    "selector": ".refined-hero-description",
+    "minimumContrast": 9.73
+  },
+  {
+    "width": 1440,
+    "selector": ".hero-discipline",
+    "minimumContrast": 11.19
+  },
+  {
+    "width": 1440,
+    "selector": ".refined-availability",
+    "minimumContrast": 11.71
+  },
+  {
+    "width": 1440,
+    "selector": ".hero-image-credit",
+    "minimumContrast": 7.82
+  }
+]

@@ -1,176 +1,1868 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BoardItem, MuseBoard, seedBoards, seedVisuals, archivedVisuals, Visual } from '@/lib/creative-data';
-import { makeBoardPng } from '@/lib/muse-export';
+import { makeBoardPng, parseMuseBoardImport } from '@/lib/muse-export';
+import {
+  CANVAS_HEIGHT,
+  CANVAS_PAD,
+  CANVAS_WIDTH,
+  clamp,
+  clampBoard,
+  clampBoardItem,
+  deleteAsset,
+  getAsset,
+  itemBox,
+  putAsset,
+  stripUploadData,
+} from '@/lib/muse-storage';
 
-type View = 'discover'|'boards'|'studio';
-type Dialog = {type:'save';visualId:string}|{type:'visual';visualId:string}|{type:'new-board';visualId?:string}|{type:'new-note'}|{type:'rename-board'}|null;
-const KEY='muse-studio-v1';
-const categories=['All','Photography','Typography','Textures','Form'] as const;
-const token=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random()}`;
-const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
-const toFile=(text:string,name:string,type:string)=>{
-  const blob=new Blob([text],{type});const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+type View = 'discover' | 'boards' | 'studio';
+type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+type Dialog =
+  | { type: 'save'; visualId: string }
+  | { type: 'visual'; visualId: string }
+  | { type: 'new-board'; visualId?: string }
+  | { type: 'new-note' }
+  | { type: 'rename-board'; boardId?: string }
+  | null;
+type Toast = { message: string; actionLabel?: string; onAction?: () => void; tone?: 'info' | 'error' } | null;
+type GuideLine = { axis: 'x' | 'y'; pos: number };
+type DragState = {
+  mode: 'move' | 'resize';
+  id: string;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+  originW: number;
+  originH: number;
+  snapshot: MuseBoard[];
+  moved: boolean;
 };
-function optimizedDataURL(file:File):Promise<string>{
- return new Promise((resolve,reject)=>{
-  const blobUrl=URL.createObjectURL(file);const img=new window.Image();
-  img.onload=()=>{try{
-    const scale=Math.min(1,1000/Math.max(img.width,img.height));const canvas=document.createElement('canvas');
-    canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
-    const ctx=canvas.getContext('2d');if(!ctx)throw Error('Image processing unavailable');
-    ctx.drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',.72));
-  }catch(e){reject(e);}finally{URL.revokeObjectURL(blobUrl);}};
-  img.onerror=()=>{URL.revokeObjectURL(blobUrl);reject(Error('The selected image could not be read.'));};img.src=blobUrl;
- });
+
+const KEY = 'muse-studio-v1';
+const HISTORY_LIMIT = 40;
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const categories = ['All', 'Photography', 'Typography', 'Textures', 'Form'] as const;
+const LEGACY_HIDDEN = new Set(['photo-astronaut', 'photo-rocket', 'photo-cat', 'photo-hubble']);
+
+const token = () =>
+  typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>
+  `${count} ${count === 1 ? singular : pluralForm}`;
+
+const formatEdited = (ts?: number) => {
+  if (!ts || !Number.isFinite(ts)) return '';
+  try {
+    return `Edited ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(ts)}`;
+  } catch {
+    return '';
+  }
+};
+
+const toFile = (text: string, name: string, type: string) => {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+
+function optimizedDataURL(file: File): Promise<{ dataUrl: string; width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const blobUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw Error('Image processing unavailable');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve({ dataUrl: canvas.toDataURL('image/jpeg', 0.78), width: canvas.width, height: canvas.height });
+      } catch (e) {
+        reject(e);
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(blobUrl);
+      reject(Error('The selected image could not be read.'));
+    };
+    img.src = blobUrl;
+  });
 }
 
-export function MuseApp(){
- const [view,setView]=useState<View>('discover');
- const [visuals,setVisuals]=useState<Visual[]>(seedVisuals);
- const [boards,rawSetBoards]=useState<MuseBoard[]>(seedBoards);
- const [history,setHistory]=useState<{past:MuseBoard[][];future:MuseBoard[][]}>({past:[],future:[]});
- const [zoom,setZoom]=useState(1);
- const [panning,setPanning]=useState(false);
- const panStart=useRef<{x:number;y:number;left:number;top:number}|null>(null);
- const scroller=useRef<HTMLDivElement>(null);
- const boardsRef=useRef(boards);boardsRef.current=boards;
- const setBoards=(change:React.SetStateAction<MuseBoard[]>)=>{
-  const prev=boardsRef.current;const next=typeof change==='function'?change(prev):change;
-  setHistory(h=>({past:[...h.past.slice(-39),prev],future:[]}));boardsRef.current=next;rawSetBoards(next);
- };
- const undo=()=>{const prev=history.past.at(-1);if(!prev)return;setHistory(h=>({past:h.past.slice(0,-1),future:[boards,...h.future]}));rawSetBoards(prev);setSelected(null);};
- const redo=()=>{const next=history.future[0];if(!next)return;setHistory(h=>({past:[...h.past,boards],future:h.future.slice(1)}));rawSetBoards(next);setSelected(null);};
- const fitCanvas=()=>{const width=scroller.current?.clientWidth??1010;setZoom(Math.min(1,(width-32)/1010));scroller.current?.scrollTo({left:0,top:0});};
- const [boardId,setBoardId]=useState(seedBoards[0].id);
- const [selected,setSelected]=useState<string|null>(null);
- const [category,setCategory]=useState<string>('All');
- const [search,setSearch]=useState('');
- const [dialog,setDialog]=useState<Dialog>(null);
- const [boardName,setBoardName]=useState('');
- const [noteText,setNoteText]=useState('');
- const [noteColor,setNoteColor]=useState<'yellow'|'pink'|'blue'>('yellow');
- const [notice,setNotice]=useState('');
- const [importing,setImporting]=useState(false);
- const [exporting,setExporting]=useState(false);
- const [ready,setReady]=useState(false);
- const [dragging,setDragging]=useState<{id:string,x:number,y:number,originX:number,originY:number}|null>(null);
- const uploadRef=useRef<HTMLInputElement>(null);
- const workspaceRef=useRef<HTMLDivElement>(null);
- const dialogRef=useRef<HTMLDivElement>(null);
- const board=boards.find(b=>b.id===boardId)??boards[0];
- const selectedItem=board?.items.find(i=>i.id===selected);
- const chosenVisual=selectedItem?.kind==='visual'?visuals.find(p=>p.id===selectedItem.visualId):null;
- const inspectedVisual=dialog?.type==='visual'?visuals.find(p=>p.id===dialog.visualId):null;
+function computeSnap(
+  id: string,
+  targetX: number,
+  targetY: number,
+  w: number,
+  h: number,
+  siblings: BoardItem[],
+  enabled: boolean
+): { x: number; y: number; guides: GuideLine[] } {
+  const clampedX = clamp(targetX, CANVAS_PAD, Math.max(CANVAS_PAD, CANVAS_WIDTH - CANVAS_PAD - w));
+  const clampedY = clamp(targetY, CANVAS_PAD, Math.max(CANVAS_PAD, CANVAS_HEIGHT - CANVAS_PAD - h));
+  if (!enabled) return { x: clampedX, y: clampedY, guides: [] };
 
- useEffect(()=>{
-  try{const saved=localStorage.getItem(KEY);if(saved){const v=JSON.parse(saved);
-    if(Array.isArray(v.visuals))setVisuals([...v.visuals,...seedVisuals.filter(p=>!v.visuals.some((q:Visual)=>q.id===p.id)),...archivedVisuals.filter(p=>!v.visuals.some((q:Visual)=>q.id===p.id)&&!seedVisuals.some(q=>q.id===p.id))]);
-    if(Array.isArray(v.boards)&&v.boards.length)rawSetBoards(v.boards.map((b:MuseBoard)=>({...b,items:b.items.map(it=>({...it,x:clamp(it.x,16,994-(it.width??220)),y:clamp(it.y,16,739-(it.kind==='note'?180:(it.width??220)*1.2))}))})));
-    if(typeof v.boardId==='string')setBoardId(v.boardId);
-  }}catch{setNotice('Stored boards could not be restored. Sample boards are available.');}
-  setReady(true);
- },[]);
- useEffect(()=>{
-  if(!ready)return;
-  try{localStorage.setItem(KEY,JSON.stringify({visuals,boards,boardId}));}
-  catch{setNotice('Browser storage is full. Export your board data to preserve your changes.');}
- },[visuals,boards,boardId,ready]);
- useEffect(()=>{
-  if(!dialog)return;
-  const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
-  const container=dialogRef.current;
-  const focusables=()=>Array.from(container?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled])')??[]);
-  focusables()[0]?.focus();
-  const key=(e:KeyboardEvent)=>{
-   if(e.key==='Escape'){e.preventDefault();setDialog(null);return;}
-   if(e.key!=='Tab')return;
-   const items=focusables();if(!items.length)return;
-   const first=items[0],last=items[items.length-1];
-   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
-   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  const threshold = 8;
+  const xTargets: number[] = [CANVAS_WIDTH / 2];
+  const yTargets: number[] = [CANVAS_HEIGHT / 2];
+
+  for (const sib of siblings) {
+    if (sib.id === id) continue;
+    const sb = itemBox(sib);
+    xTargets.push(sib.x, sib.x + sb.w / 2, sib.x + sb.w);
+    yTargets.push(sib.y, sib.y + sb.h / 2, sib.y + sb.h);
+  }
+
+  let bestDx = threshold + 1;
+  let snapX = clampedX;
+  let guideX: number | null = null;
+  for (const t of xTargets) {
+    for (const edge of [0, w / 2, w]) {
+      const diff = t - (clampedX + edge);
+      if (Math.abs(diff) < Math.abs(bestDx) && Math.abs(diff) <= threshold) {
+        bestDx = diff;
+        snapX = clamp(clampedX + diff, CANVAS_PAD, CANVAS_WIDTH - CANVAS_PAD - w);
+        guideX = t;
+      }
+    }
+  }
+
+  let bestDy = threshold + 1;
+  let snapY = clampedY;
+  let guideY: number | null = null;
+  for (const t of yTargets) {
+    for (const edge of [0, h / 2, h]) {
+      const diff = t - (clampedY + edge);
+      if (Math.abs(diff) < Math.abs(bestDy) && Math.abs(diff) <= threshold) {
+        bestDy = diff;
+        snapY = clamp(clampedY + diff, CANVAS_PAD, CANVAS_HEIGHT - CANVAS_PAD - h);
+        guideY = t;
+      }
+    }
+  }
+
+  const guides: GuideLine[] = [];
+  if (guideX !== null) guides.push({ axis: 'x', pos: guideX });
+  if (guideY !== null) guides.push({ axis: 'y', pos: guideY });
+  return { x: snapX, y: snapY, guides };
+}
+
+export function MuseApp() {
+  const [view, setView] = useState<View>('discover');
+  const [visuals, setVisuals] = useState<Visual[]>(seedVisuals);
+  const [boards, rawSetBoards] = useState<MuseBoard[]>(seedBoards);
+  const [history, setHistory] = useState<{ past: MuseBoard[][]; future: MuseBoard[][] }>({ past: [], future: [] });
+  const [zoom, setZoom] = useState(1);
+  const [panning, setPanning] = useState(false);
+  const [snapEnabled, setSnapEnabled] = useState(true);
+  const [guides, setGuides] = useState<GuideLine[]>([]);
+  const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [boardId, setBoardId] = useState(seedBoards[0].id);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [category, setCategory] = useState<string>('All');
+  const [search, setSearch] = useState('');
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [boardName, setBoardName] = useState('');
+  const [boardDescription, setBoardDescription] = useState('');
+  const [noteText, setNoteText] = useState('');
+  const [noteColor, setNoteColor] = useState<'yellow' | 'pink' | 'blue'>('yellow');
+  const [toast, setToast] = useState<Toast>(null);
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [dropActive, setDropActive] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [brokenIds, setBrokenIds] = useState<Set<string>>(() => new Set());
+  const [dragState, setDragState] = useState<DragState | null>(null);
+
+  const boardsRef = useRef(boards);
+  boardsRef.current = boards;
+  const noteTypingRef = useRef<{ itemId: string; at: number } | null>(null);
+  const panStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const jsonImportRef = useRef<HTMLInputElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const boardMenuRef = useRef<HTMLDetailsElement>(null);
+  const hasAutoFittedRef = useRef(false);
+
+  const notify = useCallback((message: string, opts?: { actionLabel?: string; onAction?: () => void; tone?: 'info' | 'error' }) => {
+    setToast({ message, ...opts });
+  }, []);
+
+  const markBroken = useCallback((id: string) => {
+    setBrokenIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }, []);
+
+  const setBoards = useCallback((change: React.SetStateAction<MuseBoard[]>, recordHistory = true) => {
+    const prev = boardsRef.current;
+    const next = typeof change === 'function' ? change(prev) : change;
+    if (recordHistory) {
+      setHistory((h) => ({ past: [...h.past.slice(-(HISTORY_LIMIT - 1)), prev], future: [] }));
+    }
+    boardsRef.current = next;
+    rawSetBoards(next);
+  }, []);
+
+  const touchBoard = (b: MuseBoard): MuseBoard => ({ ...b, updatedAt: Date.now() });
+
+  const undo = useCallback(() => {
+    noteTypingRef.current = null;
+    setHistory((h) => {
+      const prev = h.past.at(-1);
+      if (!prev) return h;
+      const current = boardsRef.current;
+      boardsRef.current = prev;
+      rawSetBoards(prev);
+      setSelected(null);
+      return { past: h.past.slice(0, -1), future: [current, ...h.future.slice(0, HISTORY_LIMIT - 1)] };
+    });
+  }, []);
+
+  const redo = useCallback(() => {
+    noteTypingRef.current = null;
+    setHistory((h) => {
+      const next = h.future[0];
+      if (!next) return h;
+      const current = boardsRef.current;
+      boardsRef.current = next;
+      rawSetBoards(next);
+      setSelected(null);
+      return { past: [...h.past.slice(-(HISTORY_LIMIT - 1)), current], future: h.future.slice(1) };
+    });
+  }, []);
+
+  const fitCanvas = useCallback(() => {
+    const width = scroller.current?.clientWidth ?? CANVAS_WIDTH;
+    const fitted = clamp((width - 32) / CANVAS_WIDTH, 0.28, 1);
+    setZoom(Number(fitted.toFixed(2)));
+    scroller.current?.scrollTo({ left: 0, top: 0 });
+  }, []);
+
+  const board = boards.find((b) => b.id === boardId) ?? boards[0];
+  const selectedItem = board?.items.find((i) => i.id === selected);
+  const selectedIndex = board?.items.findIndex((i) => i.id === selected) ?? -1;
+  const chosenVisual = selectedItem?.kind === 'visual' ? visuals.find((p) => p.id === selectedItem.visualId) : null;
+  const inspectedVisual = dialog?.type === 'visual' ? visuals.find((p) => p.id === dialog.visualId) : null;
+  const renamingBoard = dialog?.type === 'rename-board' ? boards.find((b) => b.id === (dialog.boardId ?? boardId)) ?? board : null;
+
+  // Restore saved library, IndexedDB uploads, and boards safely (backward-compatible)
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const saved = localStorage.getItem(KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.visuals)) {
+            const merged: Visual[] = [
+              ...parsed.visuals,
+              ...seedVisuals.filter((p) => !parsed.visuals.some((q: Visual) => q.id === p.id)),
+              ...archivedVisuals.filter(
+                (p) =>
+                  !parsed.visuals.some((q: Visual) => q.id === p.id) &&
+                  !seedVisuals.some((q) => q.id === p.id)
+              ),
+            ];
+            // Hydrate IndexedDB assets and migrate inline upload data URLs safely
+            const hydrated = await Promise.all(
+              merged.map(async (v) => {
+                if (v.origin === 'upload' && v.src.startsWith('idb:')) {
+                  const dataUrl = await getAsset(v.id);
+                  return dataUrl ? { ...v, src: dataUrl } : v;
+                }
+                if (v.origin === 'upload' && v.src.startsWith('data:')) {
+                  await putAsset(v.id, v.src);
+                }
+                return v;
+              })
+            );
+            if (active) setVisuals(hydrated);
+          }
+          if (Array.isArray(parsed.boards) && parsed.boards.length) {
+            const safeBoards = parsed.boards.map((b: MuseBoard) => clampBoard(b));
+            boardsRef.current = safeBoards;
+            if (active) rawSetBoards(safeBoards);
+          }
+          if (typeof parsed.boardId === 'string' && active) {
+            setBoardId(parsed.boardId);
+          }
+        }
+        if (active) setSaveState('saved');
+      } catch {
+        if (active) {
+          setSaveState('error');
+          notify('Stored boards could not be restored. Sample boards are available.', { tone: 'error' });
+        }
+      } finally {
+        if (active) setReady(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [notify]);
+
+  // Autosave synchronously so rapid reloads never lose the last edit
+  // (personal image blobs live in IndexedDB, keeping localStorage writes tiny and fast)
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      const lightweightVisuals = stripUploadData(visuals);
+      localStorage.setItem(KEY, JSON.stringify({ visuals: lightweightVisuals, boards, boardId }));
+      setSaveState('saved');
+    } catch {
+      setSaveState('error');
+      notify('Unable to save — browser storage is full. Export your board data to keep changes.', { tone: 'error' });
+    }
+  }, [visuals, boards, boardId, ready, notify]);
+
+  // Auto-fit Studio canvas once when first entering Studio on narrow/tablet viewports
+  useEffect(() => {
+    if (view !== 'studio' || hasAutoFittedRef.current) return;
+    hasAutoFittedRef.current = true;
+    const frame = requestAnimationFrame(() => {
+      const width = scroller.current?.clientWidth ?? CANVAS_WIDTH;
+      if (width < CANVAS_WIDTH + 32) fitCanvas();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [view, fitCanvas]);
+
+  // Close Board options menu on Escape or outside pointer click
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      const menu = boardMenuRef.current;
+      if (menu?.open && e.target instanceof Node && !menu.contains(e.target)) {
+        menu.open = false;
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && boardMenuRef.current?.open) {
+        boardMenuRef.current.open = false;
+        boardMenuRef.current.querySelector('summary')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  // Global Studio keyboard shortcuts (Undo/Redo/Escape — never hijacks typing in fields!)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (dialog) return;
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+      if (typing) return;
+
+      if (view === 'studio') {
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          undo();
+        } else if ((mod && e.key.toLowerCase() === 'z' && e.shiftKey) || (mod && e.key.toLowerCase() === 'y')) {
+          e.preventDefault();
+          redo();
+        } else if (e.key === 'Escape' && selected) {
+          setSelected(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dialog, view, selected, undo, redo]);
+
+  // Dialog focus trap & Escape handler
+  useEffect(() => {
+    if (!dialog) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const container = dialogRef.current;
+    const focusables = () =>
+      Array.from(
+        container?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled])') ?? []
+      );
+    focusables()[0]?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setDialog(null);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = focusables();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('keydown', key);
+      previous?.focus();
+    };
+  }, [dialog]);
+
+  const displayed = useMemo(
+    () =>
+      visuals.filter(
+        (v) =>
+          !LEGACY_HIDDEN.has(v.id) &&
+          (category === 'All' || v.category === category) &&
+          `${v.title} ${v.tags.join(' ')} ${v.category} ${v.credit}`.toLowerCase().includes(search.toLowerCase().trim())
+      ),
+    [visuals, category, search]
+  );
+
+  const go = (next: View) => {
+    setView(next);
+    setSelected(null);
+    setDragState(null);
+    setGuides([]);
+    setToast((prev) => (prev?.tone === 'error' ? prev : null));
+    if (boardMenuRef.current) boardMenuRef.current.open = false;
   };
-  window.addEventListener('keydown',key);
-  return()=>{window.removeEventListener('keydown',key);previous?.focus();};
- },[dialog]);
 
- const displayed=useMemo(()=>visuals.filter(v=>!['photo-astronaut','photo-rocket','photo-cat','photo-hubble'].includes(v.id)&&(category==='All'||v.category===category)&&`${v.title} ${v.tags.join(' ')} ${v.category}`.toLowerCase().includes(search.toLowerCase().trim())),[visuals,category,search]);
- const go=(next:View)=>{setView(next);setSelected(null);};
- const newBoard=(visualId?:string)=>{
-  const name=boardName.trim();if(!name){setNotice('Name your board first.');return;}
-  const id=token();const item:BoardItem[] = visualId?[{id:token(),kind:'visual',visualId,x:75,y:86}]:[];
-  setBoards(prev=>[...prev,{id,name,description:'A visual direction in progress',createdAt:Date.now(),items:item}]);
-  setBoardId(id);setBoardName('');setDialog(null);go('studio');setNotice('Board created. Arrange it however you like.');
- };
- const saveVisual=(visualId:string,targetId:string)=>{
-  setBoards(prev=>prev.map(b=>{
-    if(b.id!==targetId)return b;
-    if(b.items.some(it=>it.kind==='visual'&&it.visualId===visualId))return b;
-    const position=b.items.length;return {...b,items:[...b.items,{id:token(),kind:'visual' as const,visualId,x:55+(position%3)*270,y:65+(Math.floor(position/3)%2)*312}]};
-  }));setBoardId(targetId);setDialog(null);setNotice('Saved to board. Open Studio to arrange it.');
- };
- const moveItem=(id:string,x:number,y:number,record=true)=>{const change=(prev:MuseBoard[])=>prev.map(b=>b.id!==boardId?b:{...b,items:b.items.map(it=>it.id===id?{...it,x:clamp(x,16,994-(it.width??220)),y:clamp(y,16,739-(it.kind==='note'?180:(it.width??220)*1.2))}:it)});if(record)setBoards(change);else rawSetBoards(change);};
- const resizeItem=(width:number)=>{if(!selectedItem)return;setBoards(prev=>prev.map(b=>b.id!==boardId?b:{...b,items:b.items.map(it=>it.id===selected?{...it,width,x:clamp(it.x,16,994-width),y:clamp(it.y,16,739-width*1.2)}:it)}));};
- const moveToBoard=(target:string)=>{if(!selectedItem||target===boardId)return;setBoards(prev=>prev.map(b=>b.id===boardId?{...b,items:b.items.filter(i=>i.id!==selectedItem.id)}:b.id===target?{...b,items:[...b.items,{...selectedItem,x:32,y:32}]}:b));setSelected(null);setNotice('Moved to board.');};
- const updateNote=(text:string)=>{if(!selected)return;setBoards(prev=>prev.map(b=>b.id===boardId?{...b,items:b.items.map(it=>it.id===selected&&it.kind==='note'?{...it,text:text.slice(0,240)}:it)}:b));};
- const renameBoard=()=>{if(!boardName.trim())return;setBoards(prev=>prev.map(b=>b.id===boardId?{...b,name:boardName.trim()}:b));setBoardName('');setDialog(null);setNotice('Board renamed.');};
- const deleteBoard=()=>{if(!window.confirm(`Delete the board "${board.name}"? This removes its layout and notes.`))return;const remaining=boards.filter(b=>b.id!==boardId);const next=remaining[0]??{id:token(),name:'Untitled board',description:'',createdAt:Date.now(),items:[]};setBoards(remaining.length?remaining:[next]);setBoardId(next.id);setSelected(null);setNotice('Board deleted.');};
- const removeItem=()=>{if(!selected)return;setBoards(prev=>prev.map(b=>b.id===boardId?{...b,items:b.items.filter(i=>i.id!==selected)}:b));setSelected(null);setNotice('Removed from this board.');};
- const addNote=()=>{if(!noteText.trim())return;setBoards(prev=>prev.map(b=>b.id===boardId?{...b,items:[...b.items,{id:token(),kind:'note' as const,text:noteText.trim().slice(0,240),color:noteColor,x:310,y:260}]}:b));setNoteText('');setDialog(null);setNotice('Note added to canvas.');};
- const exportBoardData=()=>toFile(JSON.stringify({product:'Muse',exportedAt:new Date().toISOString(),board,visuals:visuals.filter(v=>board.items.some(i=>i.kind==='visual'&&i.visualId===v.id))},null,2),`${board.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-muse.json`,'application/json');
- const exportBoardImage=async()=>{
-  if(exporting)return;setExporting(true);
-  try{const png=await makeBoardPng(board,visuals);const url=URL.createObjectURL(png);const a=document.createElement('a');a.href=url;a.download=`${board.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-muse.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);setNotice('Board image exported as a PNG.');}
-  catch{setNotice('Could not export this image. Try exporting the board data instead.');}
-  finally{setExporting(false);}
- };
- const onImageUpload=async(files:FileList|null)=>{
-  if(!files?.length)return;
-  const selectedFiles=Array.from(files).filter(f=>f.type.startsWith('image/')).slice(0,6);
-  if(!selectedFiles.length){setNotice('Choose an image file to add to your library.');return;}
-  if(selectedFiles.some(f=>f.size>12*1024*1024)){setNotice('Please choose images smaller than 12 MB each.');return;}
-  try{
-   setImporting(true);const items=await Promise.all(selectedFiles.map(async file=>({id:token(),title:file.name.replace(/\.[^.]+$/,'').replace(/[-_]/g,' ').slice(0,55),src:await optimizedDataURL(file),category:'Photography' as const,tags:['my upload'],origin:'upload' as const,credit:'Personal import · stored locally'})));
-   setVisuals(prev=>[...items,...prev]);setCategory('All');setSearch('');go('discover');setNotice(`${items.length} visual${items.length>1?'s':''} added to your private library.`);
-  }catch{setNotice('Those images could not be processed. Try another JPG or PNG.');}finally{setImporting(false);}
-  if(uploadRef.current)uploadRef.current.value='';
- };
- const scrollToStudio=(id:string)=>{setBoardId(id);go('studio');};
- const handlePointerDown=(e:React.PointerEvent<HTMLDivElement>,it:BoardItem)=>{
-  if(e.button!==0)return;
-  if(panning)return;setHistory(h=>({past:[...h.past.slice(-39),boardsRef.current],future:[]}));setSelected(it.id);e.currentTarget.setPointerCapture(e.pointerId);
-  setDragging({id:it.id,x:e.clientX,y:e.clientY,originX:it.x,originY:it.y});
- };
- const handlePointerMove=(e:React.PointerEvent<HTMLDivElement>)=>{
-  if(!dragging)return;
-  const scale=zoom;
-  moveItem(dragging.id,dragging.originX+(e.clientX-dragging.x)/scale,dragging.originY+(e.clientY-dragging.y)/scale,false);
- };
- const keyNudge=(e:React.KeyboardEvent<HTMLDivElement>,it:BoardItem)=>{
-  const dx=e.key==='ArrowLeft'?-12:e.key==='ArrowRight'?12:0;
-  const dy=e.key==='ArrowUp'?-12:e.key==='ArrowDown'?12:0;
-  if(dx||dy){e.preventDefault();setSelected(it.id);moveItem(it.id,it.x+dx,it.y+dy);}
-  if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(it.id);}
-  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();setBoards(prev=>prev.map(b=>b.id===boardId?{...b,items:b.items.filter(item=>item.id!==it.id)}:b));setSelected(null);}
- };
+  const openStudio = (id: string) => {
+    setBoardId(id);
+    go('studio');
+  };
 
- return <div className="muse-app" aria-label="Muse moodboard application">
-   <header className="muse-top"><strong className="muse-wordmark">muse<span>.</span></strong><nav aria-label="Muse views">{(['discover','boards','studio'] as const).map(v=><button aria-current={view===v?'page':undefined} key={v} onClick={()=>go(v)}>{v==='discover'?'Discover':v==='boards'?'Boards':'Canvas'}</button>)}</nav><button disabled={importing} onClick={()=>uploadRef.current?.click()}>{importing?'Adding images…':'Add images'}</button></header>
-   <input ref={uploadRef} type="file" multiple accept="image/*" className="sr-only" aria-label="Import your own images" onChange={e=>void onImageUpload(e.target.files)}/>
-   {notice&&<div className="muse-toast" role="status"><span>{notice}</span><button aria-label="Dismiss notification" onClick={()=>setNotice('')}>×</button></div>}
-   <div className="muse-main">
-    {view==='discover'&&<section><div className="muse-discovery-title"><h2>A place for your next idea.</h2><p>Collect references. Find a direction.</p></div><div className="muse-controls"><label className="muse-search"><span className="sr-only">Search visuals and tags</span><input type="search" placeholder="Search images, colors, ideas…" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button onClick={()=>setSearch('')} aria-label="Clear search">×</button>}</label><div className="muse-filter" role="group" aria-label="Filter visuals">{categories.map(c=><button key={c} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div></div>
-    {displayed.length?<div className="muse-gallery">{displayed.map((p,i)=><article className="muse-tile" key={p.id}><button className="muse-visual-open" onClick={()=>setDialog({type:'visual',visualId:p.id})} aria-label={`Preview ${p.title}`}><Image src={p.src} width={p.width??1000} height={p.height??750} alt={p.title} sizes="(max-width: 620px) 50vw, (max-width: 1024px) 33vw, 25vw" priority={i<2}/></button><div className="muse-tile-meta"><strong>{p.title}</strong><button className="muse-save" aria-label={`Save ${p.title} to a board`} onClick={()=>setDialog({type:'save',visualId:p.id})}>Save +</button></div></article>)}</div>:<div className="product-empty"><h3>No matching references</h3><button onClick={()=>{setSearch('');setCategory('All');}}>Clear filters</button></div>}<p className="muse-credit">Sample references, not Daven’s photography. Credits appear in each image preview. Imports and boards stay on this device.</p></section>}
-    {view==='boards'&&<section><div className="muse-view-heading"><h2>Your boards</h2><button className="muse-primary" onClick={()=>setDialog({type:'new-board'})}>New board +</button></div><div className="muse-board-grid">{boards.map(b=>{const covers=b.items.filter(i=>i.kind==='visual').map(i=>visuals.find(v=>i.kind==='visual'&&v.id===i.visualId)).filter((v):v is Visual=>!!v).slice(0,3);return <button className="muse-board-card" key={b.id} onClick={()=>scrollToStudio(b.id)}><div className="muse-board-covers">{covers.length?covers.map(v=><img src={v.src} alt="" key={v.id}/>):<span>＋</span>}</div><strong>{b.name}</strong><small>{b.items.filter(i=>i.kind==='visual').length} saved images · {b.items.filter(i=>i.kind==='note').length} notes</small></button>;})}<button className="muse-board-new" onClick={()=>setDialog({type:'new-board'})}>＋ Create a board</button></div></section>}
-    {view==='studio'&&board&&<section className="muse-studio"><div className="muse-studio-head"><label><span className="sr-only">Choose board</span><select aria-label="Choose board" value={boardId} onChange={e=>{setBoardId(e.target.value);setSelected(null);}}>{boards.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button onClick={()=>setDialog({type:'new-note'})}>Add note</button><button onClick={()=>go('discover')}>Add image</button><button disabled={!history.past.length} onClick={undo}>Undo</button><button disabled={!history.future.length} onClick={redo}>Redo</button><button className="muse-primary" onClick={()=>void exportBoardImage()} disabled={exporting}>{exporting?'Exporting…':'Export image (PNG)'}</button><details className="product-menu"><summary>Board options</summary><div><button onClick={()=>{setBoardName(board.name);setDialog({type:'rename-board'});}}>Rename board</button><button onClick={exportBoardData}>Export editable data (JSON)</button><button onClick={deleteBoard}>Delete board</button></div></details></div>
-    <div className="muse-canvas-tools"><button onClick={()=>setZoom(z=>Math.max(.2,z-.1))} disabled={zoom<=.2} aria-label="Zoom out">−</button><span>{Math.round(zoom*100)}%</span><button onClick={()=>setZoom(z=>Math.min(2,z+.1))} disabled={zoom>=2} aria-label="Zoom in">+</button><button onClick={fitCanvas}>Fit canvas</button><button aria-pressed={panning} onClick={()=>setPanning(!panning)}>Pan</button><span className="muse-canvas-hint">Arrow keys move selected items</span></div>
-    <div className={`muse-workspace-scroll ${panning?'is-panning':''}`} ref={scroller} tabIndex={0} aria-label="Scrollable canvas. Use arrow keys to pan." onPointerDown={e=>{if(!panning)return;panStart.current={x:e.clientX,y:e.clientY,left:e.currentTarget.scrollLeft,top:e.currentTarget.scrollTop};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{const p=panStart.current;if(!p)return;e.currentTarget.scrollLeft=p.left-(e.clientX-p.x);e.currentTarget.scrollTop=p.top-(e.clientY-p.y);}} onPointerUp={()=>{panStart.current=null;}} onPointerCancel={()=>{panStart.current=null;}}><div style={{width:1010*zoom,height:755*zoom,position:'relative'}}><div ref={workspaceRef} className="muse-canvas" style={{transform:`scale(${zoom})`,transformOrigin:'top left'}} aria-label="Spatial board editor" onClick={()=>setSelected(null)}>{board.items.map(it=>{const v=it.kind==='visual'?visuals.find(p=>p.id===it.visualId):null;const w=it.width??220;return <div key={it.id} role="button" tabIndex={0} aria-label={v?`Move ${v.title}`:`Move note: ${it.kind==='note'?it.text:''}`} aria-pressed={selected===it.id} className={`muse-canvas-item ${it.kind==='note'?`muse-note muse-note-${it.color}`:''} ${selected===it.id?'selected':''}`} style={{left:it.x,top:it.y,width:w,height:it.kind==='note'?180:w*1.2,touchAction:panning?'auto':'none'}} onPointerDown={e=>handlePointerDown(e,it)} onPointerMove={handlePointerMove} onPointerUp={()=>setDragging(null)} onPointerCancel={()=>setDragging(null)} onKeyDown={e=>keyNudge(e,it)} onClick={e=>{e.stopPropagation();setSelected(it.id);}}>{it.kind==='visual'&&v?<><img src={v.src} alt={v.title} draggable={false}/><span>{v.title}</span></>:it.kind==='note'?<p>{it.text}</p>:<span>Unavailable image</span>}</div>;})}{!board.items.length&&<div className="muse-blank"><h3>Your next direction starts here.</h3><button onClick={()=>go('discover')}>Find an image</button></div>}</div></div></div>
-    {selectedItem&&<div className="muse-inspector"><strong>{chosenVisual?.title??'Note'}</strong>{selectedItem.kind==='note'?<label>Edit note<textarea value={selectedItem.text} maxLength={240} onChange={e=>updateNote(e.target.value)}/></label>:<label>Image size<input type="range" min="120" max="320" step="20" value={selectedItem.width??220} onChange={e=>resizeItem(Number(e.target.value))}/></label>}<div className="muse-nudge" role="group" aria-label="Move selected item">{[[0,-16,'↑'],[-16,0,'←'],[16,0,'→'],[0,16,'↓']].map(([x,y,label])=><button key={label} aria-label={`Move ${label}`} onClick={()=>moveItem(selectedItem.id,selectedItem.x+Number(x),selectedItem.y+Number(y))}>{label}</button>)}</div><label>Move to board<select aria-label="Move to board" value="" onChange={e=>moveToBoard(e.target.value)}><option value="">Choose board</option>{boards.filter(b=>b.id!==boardId).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><button onClick={removeItem}>Remove item</button></div>}
-    </section>}
-   </div>
-   {dialog&&<div className="muse-dialog-cover" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setDialog(null);}}><div className="muse-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-label={dialog.type==='visual'?'Visual details':dialog.type==='save'?'Save visual to board':dialog.type==='new-board'?'Create a board':dialog.type==='rename-board'?'Rename board':'Create a note'}><div className="muse-dialog-top"><span className="muse-eyebrow">{dialog.type==='visual'?'DISCOVER / IMAGE DETAILS':dialog.type==='save'?'COLLECT AN IDEA':dialog.type==='new-board'?'A NEW DIRECTION':dialog.type==='rename-board'?'BOARD SETTINGS':'ADD YOUR THOUGHT'}</span><button aria-label="Close dialog" onClick={()=>setDialog(null)}>×</button></div>{dialog.type==='visual'&&inspectedVisual?<div className="muse-visual-detail"><div className="muse-visual-detail-image"><img src={inspectedVisual.src} alt={inspectedVisual.title}/></div><div className="muse-visual-detail-info"><h3>{inspectedVisual.title}</h3><p>Part of your visual inspiration library. Explore the image, then save it to a board when it fits your direction.</p><dl><div><dt>CATEGORY</dt><dd>{inspectedVisual.category}</dd></div><div><dt>VISUAL TAGS</dt><dd>{inspectedVisual.tags.join(' · ')}</dd></div><div><dt>SOURCE</dt><dd>{inspectedVisual.credit}</dd></div></dl><button type="button" onClick={()=>setDialog({type:'save',visualId:inspectedVisual.id})}>+ Save to a board</button></div></div>:dialog.type==='save'?<><h3>Save to a board</h3><p>Choose a direction for this visual, or start something new.</p><div className="muse-dialog-boards">{boards.map(b=><button key={b.id} onClick={()=>saveVisual(dialog.visualId,b.id)}><span>▦</span><strong>{b.name}</strong><small>{b.items.length} items</small><b>+</b></button>)}</div><button className="muse-dialog-link" onClick={()=>{setDialog({type:'new-board',visualId:dialog.visualId});}}>+ Create a new board instead</button></>:dialog.type==='new-board'?<form onSubmit={e=>{e.preventDefault();newBoard(dialog.type==='new-board'?dialog.visualId:undefined);}}><h3>Give it a name.</h3><p>A board for a project, a feeling, or an idea you can&apos;t quite explain yet.</p><label>Board name<input autoFocus maxLength={48} placeholder="e.g. Summer campaign direction" value={boardName} onChange={e=>setBoardName(e.target.value)}/></label><button className="muse-dialog-submit" disabled={!boardName.trim()} type="submit">Create board ↗</button></form>:dialog.type==='rename-board'?<form onSubmit={e=>{e.preventDefault();renameBoard();}}><h3>Rename this board.</h3><p>Give this direction a name you'll recognize.</p><label>Board name<input autoFocus maxLength={48} value={boardName} onChange={e=>setBoardName(e.target.value)}/></label><button className="muse-dialog-submit" disabled={!boardName.trim()} type="submit">Save name ↗</button></form>:<form onSubmit={e=>{e.preventDefault();addNote();}}><h3>Make a note.</h3><p>Pin a thought beside your references.</p><label>Your note<textarea autoFocus maxLength={240} rows={4} value={noteText} placeholder="What's the idea here?" onChange={e=>setNoteText(e.target.value)}/></label><div className="muse-color-options" role="group" aria-label="Note color">{(['yellow','pink','blue'] as const).map(c=><button type="button" key={c} aria-label={`${c} note`} aria-pressed={noteColor===c} onClick={()=>setNoteColor(c)} className={`muse-color-${c} ${noteColor===c?'chosen':''}`}/>)}</div><button className="muse-dialog-submit" disabled={!noteText.trim()} type="submit">Add to canvas ↗</button></form>}</div></div>}
- </div>;
+  const newBoard = (visualId?: string) => {
+    const name = boardName.trim();
+    if (!name) {
+      notify('Name your board first.', { tone: 'error' });
+      return;
+    }
+    const id = token();
+    const now = Date.now();
+    const item: BoardItem[] = visualId
+      ? [{ id: token(), kind: 'visual', visualId, x: 75, y: 86, width: 220 }]
+      : [];
+    setBoards((prev) => [
+      ...prev,
+      {
+        id,
+        name: name.slice(0, 48),
+        description: boardDescription.trim().slice(0, 140),
+        createdAt: now,
+        updatedAt: now,
+        items: item,
+      },
+    ]);
+    setBoardId(id);
+    setBoardName('');
+    setBoardDescription('');
+    setDialog(null);
+    go('studio');
+    notify(visualId ? `Created "${name}" with your saved image.` : `Created "${name}". Add images or a note to begin.`);
+  };
+
+  const saveVisual = (visualId: string, targetId: string, allowDuplicate = false) => {
+    const target = boardsRef.current.find((b) => b.id === targetId);
+    if (!target) return;
+    const exists = target.items.some((it) => it.kind === 'visual' && it.visualId === visualId);
+    if (exists && !allowDuplicate) {
+      setBoardId(targetId);
+      setDialog(null);
+      notify(`Already on "${target.name}".`, {
+        actionLabel: 'Open Studio',
+        onAction: () => openStudio(targetId),
+      });
+      return;
+    }
+    setBoards((prev) =>
+      prev.map((b) => {
+        if (b.id !== targetId) return b;
+        const pos = b.items.length;
+        return touchBoard({
+          ...b,
+          items: [
+            ...b.items,
+            clampBoardItem({
+              id: token(),
+              kind: 'visual',
+              visualId,
+              x: 55 + (pos % 3) * 270,
+              y: 65 + (Math.floor(pos / 3) % 2) * 312,
+              width: 220,
+            }),
+          ],
+        });
+      })
+    );
+    setBoardId(targetId);
+    setDialog(null);
+    notify(`Saved to "${target.name}".`, {
+      actionLabel: 'Open Studio',
+      onAction: () => openStudio(targetId),
+    });
+  };
+
+  const moveItem = (id: string, x: number, y: number, record = true, snap = false) => {
+    const updater = (prev: MuseBoard[]) =>
+      prev.map((b) => {
+        if (b.id !== boardId) return b;
+        const current = b.items.find((i) => i.id === id);
+        if (!current) return b;
+        const { w, h } = itemBox(current);
+        const result = computeSnap(id, x, y, w, h, b.items, snap);
+        if (snap) setGuides(result.guides);
+        return {
+          ...(record ? touchBoard(b) : b),
+          items: b.items.map((it) => (it.id === id ? { ...it, x: result.x, y: result.y } : it)),
+        };
+      });
+    setBoards(updater, record);
+  };
+
+  const resizeItem = (width: number) => {
+    if (!selectedItem) return;
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.id !== boardId
+          ? b
+          : touchBoard({
+              ...b,
+              items: b.items.map((it) => {
+                if (it.id !== selected) return it;
+                const safeW = clamp(width, it.kind === 'note' ? 160 : 120, it.kind === 'note' ? 380 : 320);
+                return clampBoardItem({ ...it, width: safeW });
+              }),
+            })
+      )
+    );
+  };
+
+  const reorderItem = (direction: 'forward' | 'backward') => {
+    if (!selectedItem || !board) return;
+    const idx = board.items.findIndex((i) => i.id === selectedItem.id);
+    if (idx < 0) return;
+    const nextIdx = direction === 'forward' ? Math.min(board.items.length - 1, idx + 1) : Math.max(0, idx - 1);
+    if (nextIdx === idx) return;
+    setBoards((prev) =>
+      prev.map((b) => {
+        if (b.id !== boardId) return b;
+        const copy = [...b.items];
+        const [moved] = copy.splice(idx, 1);
+        copy.splice(nextIdx, 0, moved);
+        return touchBoard({ ...b, items: copy });
+      })
+    );
+    notify(direction === 'forward' ? 'Moved forward.' : 'Moved backward.');
+  };
+
+  const moveToBoard = (target: string) => {
+    if (!selectedItem || !target || target === boardId) return;
+    const targetBoard = boards.find((b) => b.id === target);
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.id === boardId
+          ? touchBoard({ ...b, items: b.items.filter((i) => i.id !== selectedItem.id) })
+          : b.id === target
+            ? touchBoard({ ...b, items: [...b.items, clampBoardItem({ ...selectedItem, x: 40, y: 40 })] })
+            : b
+      )
+    );
+    setSelected(null);
+    notify(`Moved to "${targetBoard?.name ?? 'board'}".`, {
+      actionLabel: 'Open',
+      onAction: () => openStudio(target),
+    });
+  };
+
+  const updateNote = (text: string) => {
+    if (!selected) return;
+    const now = Date.now();
+    const shouldRecord =
+      !noteTypingRef.current || noteTypingRef.current.itemId !== selected || now - noteTypingRef.current.at > 900;
+    noteTypingRef.current = { itemId: selected, at: now };
+    setBoards(
+      (prev) =>
+        prev.map((b) =>
+          b.id !== boardId
+            ? b
+            : touchBoard({
+                ...b,
+                items: b.items.map((it) => (it.id === selected && it.kind === 'note' ? { ...it, text: text.slice(0, 240) } : it)),
+              })
+        ),
+      shouldRecord
+    );
+  };
+
+  const updateNoteColor = (color: 'yellow' | 'pink' | 'blue') => {
+    if (!selected) return;
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.id !== boardId
+          ? b
+          : touchBoard({
+              ...b,
+              items: b.items.map((it) => (it.id === selected && it.kind === 'note' ? { ...it, color } : it)),
+            })
+      )
+    );
+  };
+
+  const renameBoard = () => {
+    const targetId = dialog?.type === 'rename-board' ? (dialog.boardId ?? boardId) : boardId;
+    const trimmed = boardName.trim();
+    if (!trimmed) return;
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.id === targetId ? touchBoard({ ...b, name: trimmed.slice(0, 48), description: boardDescription.trim().slice(0, 140) }) : b
+      )
+    );
+    setBoardName('');
+    setBoardDescription('');
+    setDialog(null);
+    notify('Board details updated.');
+  };
+
+  const duplicateBoard = (targetId = boardId) => {
+    const source = boards.find((b) => b.id === targetId);
+    if (!source) return;
+    const now = Date.now();
+    const copyId = token();
+    const copy: MuseBoard = {
+      ...source,
+      id: copyId,
+      name: `${source.name} copy`.slice(0, 48),
+      createdAt: now,
+      updatedAt: now,
+      items: source.items.map((it) => ({ ...it, id: token() })),
+    };
+    setBoards((prev) => [...prev, copy]);
+    setBoardId(copyId);
+    if (boardMenuRef.current) boardMenuRef.current.open = false;
+    notify(`Duplicated "${source.name}".`, {
+      actionLabel: 'Open Studio',
+      onAction: () => openStudio(copyId),
+    });
+  };
+
+  const deleteBoard = (targetId = boardId) => {
+    const target = boards.find((b) => b.id === targetId);
+    if (!target) return;
+    if (!window.confirm(`Delete the board "${target.name}"? This removes its layout and notes. Saved images stay in Discover.`)) {
+      return;
+    }
+    const remaining = boards.filter((b) => b.id !== targetId);
+    const next = remaining[0] ?? {
+      id: token(),
+      name: 'Untitled board',
+      description: '',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      items: [],
+    };
+    setBoards(remaining.length ? remaining : [next]);
+    if (boardId === targetId) {
+      setBoardId(next.id);
+      setSelected(null);
+    }
+    if (boardMenuRef.current) boardMenuRef.current.open = false;
+    notify(`Deleted "${target.name}".`);
+  };
+
+  const removeUpload = async (visual: Visual) => {
+    if (visual.origin !== 'upload') return;
+    const usedCount = boards.filter((b) => b.items.some((i) => i.kind === 'visual' && i.visualId === visual.id)).length;
+    const msg = usedCount
+      ? `Remove "${visual.title}" from your library? It will also be removed from ${plural(usedCount, 'board')}.`
+      : `Remove "${visual.title}" from your private library?`;
+    if (!window.confirm(msg)) return;
+    await deleteAsset(visual.id);
+    setVisuals((prev) => prev.filter((v) => v.id !== visual.id));
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.items.some((i) => i.kind === 'visual' && i.visualId === visual.id)
+          ? touchBoard({ ...b, items: b.items.filter((i) => !(i.kind === 'visual' && i.visualId === visual.id)) })
+          : b
+      )
+    );
+    setDialog(null);
+    notify(`Removed "${visual.title}".`);
+  };
+
+  const removeItem = () => {
+    if (!selected) return;
+    setBoards((prev) =>
+      prev.map((b) => (b.id !== boardId ? b : touchBoard({ ...b, items: b.items.filter((i) => i.id !== selected) })))
+    );
+    setSelected(null);
+    notify('Removed from this board.');
+  };
+
+  const addNote = () => {
+    if (!noteText.trim()) return;
+    const id = token();
+    setBoards((prev) =>
+      prev.map((b) => {
+        if (b.id !== boardId) return b;
+        const offset = (b.items.length % 4) * 24;
+        return touchBoard({
+          ...b,
+          items: [
+            ...b.items,
+            clampBoardItem({
+              id,
+              kind: 'note',
+              text: noteText.trim().slice(0, 240),
+              color: noteColor,
+              x: 310 + offset,
+              y: 250 + offset,
+              width: 220,
+              height: 180,
+            }),
+          ],
+        });
+      })
+    );
+    setSelected(id);
+    setNoteText('');
+    setDialog(null);
+    notify('Note added to Studio.');
+  };
+
+  const exportBoardData = () => {
+    const usedVisuals = visuals.filter((v) => board.items.some((i) => i.kind === 'visual' && i.visualId === v.id));
+    toFile(
+      JSON.stringify(
+        {
+          version: 2,
+          product: 'Muse',
+          exportedAt: new Date().toISOString(),
+          board,
+          visuals: usedVisuals,
+        },
+        null,
+        2
+      ),
+      `${board.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'board'}-muse.json`,
+      'application/json'
+    );
+    if (boardMenuRef.current) boardMenuRef.current.open = false;
+    notify(`Exported editable JSON for "${board.name}".`);
+  };
+
+  const importBoardJson = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const result = parseMuseBoardImport(text, new Set(visuals.map((v) => v.id)));
+      if (!result.ok) {
+        notify(result.error, { tone: 'error' });
+        return;
+      }
+      if (result.visuals.length) {
+        for (const v of result.visuals) {
+          if (v.origin === 'upload' && v.src.startsWith('data:')) {
+            await putAsset(v.id, v.src);
+          }
+        }
+        setVisuals((prev) => [...result.visuals, ...prev]);
+      }
+      setBoards((prev) => [...prev, result.board]);
+      setBoardId(result.board.id);
+      go('studio');
+      notify(
+        result.warning
+          ? `Imported "${result.board.name}". ${result.warning}`
+          : `Imported "${result.board.name}".`,
+        { tone: result.warning ? 'error' : 'info' }
+      );
+    } catch {
+      notify('Could not read that JSON file. Try another Muse export.', { tone: 'error' });
+    } finally {
+      if (jsonImportRef.current) jsonImportRef.current.value = '';
+    }
+  };
+
+  const exportBoardImage = async () => {
+    if (exporting) return;
+    if (!board.items.length) {
+      notify('Add at least one image or note before exporting PNG.', { tone: 'error' });
+      return;
+    }
+    setExporting(true);
+    try {
+      const png = await makeBoardPng(board, visuals);
+      const url = URL.createObjectURL(png);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${board.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'board'}-muse.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      notify(`Exported "${board.name}" as a 2020×1510 PNG.`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not export this PNG. Try exporting editable JSON instead.', {
+        tone: 'error',
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleUploadFiles = async (fileList: FileList | File[] | null) => {
+    if (!fileList?.length) return;
+    const all = Array.from(fileList);
+    const valid = all.filter((f) => ALLOWED_MIME.has(f.type)).slice(0, 6);
+    if (!valid.length) {
+      notify('Unsupported file type. Import JPEG, PNG, WebP, or GIF images.', { tone: 'error' });
+      if (uploadRef.current) uploadRef.current.value = '';
+      return;
+    }
+    if (valid.some((f) => f.size > MAX_UPLOAD_BYTES)) {
+      notify('Please choose images smaller than 12 MB each.', { tone: 'error' });
+      if (uploadRef.current) uploadRef.current.value = '';
+      return;
+    }
+    try {
+      setImporting(true);
+      const imported: Visual[] = [];
+      let idbUsed = true;
+      for (const file of valid) {
+        const { dataUrl, width, height } = await optimizedDataURL(file);
+        const id = token();
+        const stored = await putAsset(id, dataUrl);
+        if (!stored) idbUsed = false;
+        imported.push({
+          id,
+          title: file.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ').slice(0, 55) || 'Personal image',
+          src: dataUrl,
+          width,
+          height,
+          category: 'Photography',
+          tags: ['my upload'],
+          origin: 'upload',
+          credit: idbUsed
+            ? 'Personal import · optimized locally (max 1000px JPEG)'
+            : 'Personal import · stored in browser session',
+        });
+      }
+      setVisuals((prev) => [...imported, ...prev]);
+      setCategory('All');
+      setSearch('');
+      go('discover');
+      const rejected = all.length - valid.length;
+      const suffix = rejected > 0 ? ` (${rejected} unsupported or extra file${rejected > 1 ? 's' : ''} skipped)` : '';
+      notify(`Added ${plural(imported.length, 'image')} to your private library.${suffix}`);
+    } catch {
+      notify('Those images could not be read. Try another JPEG, PNG, or WebP file.', { tone: 'error' });
+    } finally {
+      setImporting(false);
+      if (uploadRef.current) uploadRef.current.value = '';
+    }
+  };
+
+  const handleItemPointerDown = (e: React.PointerEvent<HTMLDivElement>, it: BoardItem) => {
+    if (e.button !== 0 || panning) return;
+    if ((e.target as HTMLElement).closest('.muse-resize-handle')) return;
+    const { w, h } = itemBox(it);
+    setSelected(it.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragState({
+      mode: 'move',
+      id: it.id,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: it.x,
+      originY: it.y,
+      originW: w,
+      originH: h,
+      snapshot: boardsRef.current,
+      moved: false,
+    });
+  };
+
+  const handleResizePointerDown = (e: React.PointerEvent<HTMLButtonElement>, it: BoardItem) => {
+    e.stopPropagation();
+    if (e.button !== 0 || panning) return;
+    const { w, h } = itemBox(it);
+    setSelected(it.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragState({
+      mode: 'resize',
+      id: it.id,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: it.x,
+      originY: it.y,
+      originW: w,
+      originH: h,
+      snapshot: boardsRef.current,
+      moved: false,
+    });
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!dragState) return;
+    const dx = (e.clientX - dragState.startX) / zoom;
+    const dy = (e.clientY - dragState.startY) / zoom;
+    if (!dragState.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+
+    if (!dragState.moved) {
+      setDragState((d) => (d ? { ...d, moved: true } : null));
+    }
+
+    if (dragState.mode === 'move') {
+      moveItem(dragState.id, dragState.originX + dx, dragState.originY + dy, false, snapEnabled);
+    } else {
+      setBoards(
+        (prev) =>
+          prev.map((b) => {
+            if (b.id !== boardId) return b;
+            return {
+              ...b,
+              items: b.items.map((it) => {
+                if (it.id !== dragState.id) return it;
+                if (it.kind === 'note') {
+                  const nextW = clamp(Math.round(dragState.originW + dx), 160, Math.min(380, CANVAS_WIDTH - CANVAS_PAD - it.x));
+                  const nextH = clamp(Math.round(dragState.originH + dy), 120, Math.min(360, CANVAS_HEIGHT - CANVAS_PAD - it.y));
+                  return { ...it, width: nextW, height: nextH };
+                }
+                const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy / 1.2;
+                const maxByBounds = Math.min(
+                  320,
+                  CANVAS_WIDTH - CANVAS_PAD - it.x,
+                  (CANVAS_HEIGHT - CANVAS_PAD - it.y) / 1.2
+                );
+                const nextW = clamp(Math.round(dragState.originW + delta), 120, Math.max(120, maxByBounds));
+                return { ...it, width: nextW };
+              }),
+            };
+          }),
+        false
+      );
+    }
+  };
+
+  const finishPointer = () => {
+    if (dragState?.moved) {
+      setHistory((h) => ({ past: [...h.past.slice(-(HISTORY_LIMIT - 1)), dragState.snapshot], future: [] }));
+      setBoards((prev) => prev.map((b) => (b.id === boardId ? touchBoard(b) : b)), false);
+    }
+    setDragState(null);
+    setGuides([]);
+  };
+
+  const keyNudge = (e: React.KeyboardEvent<HTMLDivElement>, it: BoardItem) => {
+    const step = e.shiftKey ? 32 : 12;
+    const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+    const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+    if (dx || dy) {
+      e.preventDefault();
+      setSelected(it.id);
+      moveItem(it.id, it.x + dx, it.y + dy, true, false);
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setSelected(it.id);
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      setBoards((prev) =>
+        prev.map((b) => (b.id !== boardId ? b : touchBoard({ ...b, items: b.items.filter((item) => item.id !== it.id) })))
+      );
+      setSelected(null);
+      notify('Removed from this board.');
+    }
+  };
+
+  const saveLabel =
+    saveState === 'saving'
+      ? 'Saving…'
+      : saveState === 'error'
+        ? 'Unable to save'
+        : 'Saved locally';
+
+  return (
+    <div
+      className="muse-app"
+      aria-label="Muse moodboard application"
+      onDragOver={(e) => {
+        if (view !== 'discover') return;
+        if (Array.from(e.dataTransfer.types).includes('Files')) {
+          e.preventDefault();
+          setDropActive(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropActive(false);
+      }}
+      onDrop={(e) => {
+        setDropActive(false);
+        if (view !== 'discover') return;
+        if (e.dataTransfer.files?.length) {
+          e.preventDefault();
+          void handleUploadFiles(e.dataTransfer.files);
+        }
+      }}
+    >
+      <header className="muse-top">
+        <strong className="muse-wordmark">
+          muse<span>.</span>
+        </strong>
+        <nav aria-label="Muse views">
+          <button aria-current={view === 'discover' ? 'page' : undefined} onClick={() => go('discover')}>
+            Discover
+          </button>
+          <button aria-current={view === 'boards' ? 'page' : undefined} onClick={() => go('boards')}>
+            Boards
+          </button>
+          <button aria-current={view === 'studio' ? 'page' : undefined} onClick={() => go('studio')}>
+            Studio
+          </button>
+        </nav>
+        <div className="muse-top-actions">
+          <span className={`muse-save-status muse-save-${saveState}`} aria-live="polite">
+            <i aria-hidden="true" />
+            {saveLabel}
+          </span>
+          <button disabled={importing} onClick={() => uploadRef.current?.click()}>
+            {importing ? 'Adding images…' : 'Add images'}
+          </button>
+        </div>
+      </header>
+
+      <input
+        ref={uploadRef}
+        type="file"
+        multiple
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="sr-only"
+        aria-label="Import your own images"
+        onChange={(e) => void handleUploadFiles(e.target.files)}
+      />
+      <input
+        ref={jsonImportRef}
+        type="file"
+        accept="application/json,.json"
+        className="sr-only"
+        aria-label="Import board JSON file"
+        onChange={(e) => void importBoardJson(e.target.files?.[0])}
+      />
+
+      {dropActive && view === 'discover' && (
+        <div className="muse-drop-overlay" aria-hidden="true">
+          <div>
+            <strong>Drop images to add to your private library</strong>
+            <p>JPEG, PNG, WebP, or GIF · Max 12 MB each · Stored only in this browser</p>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className={`muse-toast ${toast.tone === 'error' ? 'muse-toast-error' : ''}`} role="status">
+          <span>{toast.message}</span>
+          {toast.actionLabel && toast.onAction && (
+            <button
+              className="muse-toast-action"
+              onClick={() => {
+                const action = toast.onAction;
+                setToast(null);
+                action?.();
+              }}
+            >
+              {toast.actionLabel} ↗
+            </button>
+          )}
+          <button aria-label="Dismiss notification" onClick={() => setToast(null)}>
+            ×
+          </button>
+        </div>
+      )}
+
+      <div className="muse-main">
+        {view === 'discover' && (
+          <section>
+            <div className="muse-discovery-title">
+              <div>
+                <h2>A place for your next idea.</h2>
+                <p>Collect curated references or drop your own images, then arrange them into a board in Studio.</p>
+              </div>
+              <span className="muse-result-count" aria-live="polite">
+                {plural(displayed.length, 'reference')}
+              </span>
+            </div>
+
+            <div className="muse-controls">
+              <label className="muse-search">
+                <span className="sr-only">Search curated gallery and uploaded images</span>
+                <input
+                  type="search"
+                  placeholder="Search images, tags, or moods…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {search && (
+                  <button onClick={() => setSearch('')} aria-label="Clear search">
+                    ×
+                  </button>
+                )}
+              </label>
+              <div className="muse-filter-row">
+                <div className="muse-filter" role="group" aria-label="Filter visuals">
+                  {categories.map((c) => (
+                    <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>
+                      {c}
+                    </button>
+                  ))}
+                </div>
+                <span className="muse-search-scope">Curated library + local uploads</span>
+              </div>
+            </div>
+
+            {displayed.length ? (
+              <div className="muse-gallery">
+                {displayed.map((p, i) => {
+                  const savedCount = boards.filter((b) =>
+                    b.items.some((it) => it.kind === 'visual' && it.visualId === p.id)
+                  ).length;
+                  const broken = brokenIds.has(p.id) || p.src.startsWith('idb:');
+                  return (
+                    <article className="muse-tile" key={p.id}>
+                      <button
+                        className="muse-visual-open"
+                        onClick={() => setDialog({ type: 'visual', visualId: p.id })}
+                        aria-label={`Preview ${p.title}`}
+                      >
+                        {broken ? (
+                          <div className="muse-broken-frame">
+                            <span>Image unavailable</span>
+                            <small>Stored locally — re-import if cleared</small>
+                          </div>
+                        ) : (
+                          <Image
+                            src={p.src}
+                            width={p.width ?? 1000}
+                            height={p.height ?? 750}
+                            alt={p.title}
+                            sizes="(max-width: 620px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                            priority={i < 2}
+                            onError={() => markBroken(p.id)}
+                          />
+                        )}
+                      </button>
+                      <div className="muse-tile-meta">
+                        <div className="muse-tile-caption">
+                          <strong>{p.title}</strong>
+                          {savedCount > 0 && <small>In {plural(savedCount, 'board')}</small>}
+                        </div>
+                        <button
+                          className="muse-save"
+                          aria-label={`Save ${p.title} to a board`}
+                          onClick={() => setDialog({ type: 'save', visualId: p.id })}
+                        >
+                          Save +
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="product-empty muse-empty">
+                <h3>No matching references</h3>
+                <p>Search covers only this curated sample gallery and your local uploads.</p>
+                <button
+                  onClick={() => {
+                    setSearch('');
+                    setCategory('All');
+                  }}
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
+
+            <p className="muse-credit">
+              Sample references are not Daven’s photography; source credits appear inside each preview. Personal imports
+              are optimized (max 1000px JPEG) and stay only in this browser. Clearing site storage removes saved boards
+              and uploads; boards do not sync across devices.
+            </p>
+          </section>
+        )}
+
+        {view === 'boards' && (
+          <section>
+            <div className="muse-view-heading">
+              <div>
+                <h2>Your boards</h2>
+                <p className="muse-view-sub">Stored locally in this browser. Open any board to arrange, annotate, or export.</p>
+              </div>
+              <div className="muse-heading-actions">
+                <button onClick={() => jsonImportRef.current?.click()}>Import board (JSON)</button>
+                <button
+                  className="muse-primary"
+                  onClick={() => {
+                    setBoardName('');
+                    setBoardDescription('');
+                    setDialog({ type: 'new-board' });
+                  }}
+                >
+                  New board +
+                </button>
+              </div>
+            </div>
+
+            <div className="muse-board-grid">
+              {boards.map((b) => {
+                const covers = b.items
+                  .filter((i) => i.kind === 'visual')
+                  .map((i) => visuals.find((v) => i.kind === 'visual' && v.id === i.visualId))
+                  .filter((v): v is Visual => !!v)
+                  .slice(0, 3);
+                const imgCount = b.items.filter((i) => i.kind === 'visual').length;
+                const noteCount = b.items.filter((i) => i.kind === 'note').length;
+                const edited = formatEdited(b.updatedAt ?? b.createdAt);
+                return (
+                  <article className="muse-board-tile" key={b.id}>
+                    <button className="muse-board-card" onClick={() => openStudio(b.id)}>
+                      <div className="muse-board-covers">
+                        {covers.length ? (
+                          covers.map((v) =>
+                            brokenIds.has(v.id) || v.src.startsWith('idb:') ? (
+                              <span className="muse-cover-missing" key={v.id}>
+                                Missing
+                              </span>
+                            ) : (
+                              <img src={v.src} alt="" key={v.id} onError={() => markBroken(v.id)} />
+                            )
+                          )
+                        ) : (
+                          <span className="muse-cover-empty">＋</span>
+                        )}
+                      </div>
+                      <strong>{b.name}</strong>
+                      {b.description && <p className="muse-board-desc">{b.description}</p>}
+                      <small>
+                        {plural(imgCount, 'saved image')} · {plural(noteCount, 'note')}
+                        {edited ? ` · ${edited}` : ''}
+                      </small>
+                    </button>
+                    <div className="muse-board-card-actions">
+                      <button onClick={() => openStudio(b.id)}>Open</button>
+                      <button
+                        onClick={() => {
+                          setBoardName(b.name);
+                          setBoardDescription(b.description ?? '');
+                          setDialog({ type: 'rename-board', boardId: b.id });
+                        }}
+                      >
+                        Rename
+                      </button>
+                      <button onClick={() => duplicateBoard(b.id)}>Duplicate</button>
+                      <button className="muse-danger-text" onClick={() => deleteBoard(b.id)}>
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+
+              <button
+                className="muse-board-new"
+                onClick={() => {
+                  setBoardName('');
+                  setBoardDescription('');
+                  setDialog({ type: 'new-board' });
+                }}
+              >
+                ＋ Create a board
+              </button>
+            </div>
+          </section>
+        )}
+
+        {view === 'studio' && board && (
+          <section className="muse-studio">
+            <div className="muse-studio-head">
+              <label>
+                <span className="sr-only">Choose board</span>
+                <select
+                  aria-label="Choose board"
+                  value={boardId}
+                  onChange={(e) => {
+                    setBoardId(e.target.value);
+                    setSelected(null);
+                    setDragState(null);
+                    setGuides([]);
+                  }}
+                >
+                  {boards.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button onClick={() => setDialog({ type: 'new-note' })}>Add note</button>
+              <button onClick={() => go('discover')}>Add image</button>
+              <button disabled={!history.past.length} onClick={undo} title="Undo (Ctrl/⌘ + Z)">
+                Undo
+              </button>
+              <button disabled={!history.future.length} onClick={redo} title="Redo (Ctrl/⌘ + Shift + Z)">
+                Redo
+              </button>
+              <button className="muse-primary" onClick={() => void exportBoardImage()} disabled={exporting}>
+                {exporting ? 'Exporting…' : 'Export image (PNG)'}
+              </button>
+              <details className="product-menu" ref={boardMenuRef}>
+                <summary>Board options</summary>
+                <div>
+                  <button
+                    onClick={() => {
+                      setBoardName(board.name);
+                      setBoardDescription(board.description ?? '');
+                      if (boardMenuRef.current) boardMenuRef.current.open = false;
+                      setDialog({ type: 'rename-board', boardId: board.id });
+                    }}
+                  >
+                    Rename board
+                  </button>
+                  <button onClick={() => duplicateBoard(board.id)}>Duplicate board</button>
+                  <button onClick={exportBoardData}>Export editable data (JSON)</button>
+                  <button
+                    onClick={() => {
+                      if (boardMenuRef.current) boardMenuRef.current.open = false;
+                      jsonImportRef.current?.click();
+                    }}
+                  >
+                    Import board (JSON)
+                  </button>
+                  <button className="muse-danger-text" onClick={() => deleteBoard(board.id)}>
+                    Delete board
+                  </button>
+                </div>
+              </details>
+            </div>
+
+            <div className="muse-canvas-tools">
+              <button onClick={() => setZoom((z) => Math.max(0.25, Number((z - 0.1).toFixed(2))))} disabled={zoom <= 0.25} aria-label="Zoom out">
+                −
+              </button>
+              <span className="muse-zoom-val">{Math.round(zoom * 100)}%</span>
+              <button onClick={() => setZoom((z) => Math.min(2, Number((z + 0.1).toFixed(2))))} disabled={zoom >= 2} aria-label="Zoom in">
+                +
+              </button>
+              <button onClick={fitCanvas}>Fit canvas</button>
+              <button aria-pressed={panning} onClick={() => setPanning(!panning)}>
+                Pan
+              </button>
+              <button aria-pressed={snapEnabled} onClick={() => setSnapEnabled(!snapEnabled)}>
+                Snap
+              </button>
+              <span className="muse-canvas-hint">Drag corners to resize · Arrow keys move · Ctrl/⌘+Z undo</span>
+            </div>
+
+            <div
+              className={`muse-workspace-scroll ${panning ? 'is-panning' : ''}`}
+              ref={scroller}
+              tabIndex={0}
+              aria-label="Scrollable canvas. Use arrow keys to pan."
+              onPointerDown={(e) => {
+                if (!panning) return;
+                panStart.current = {
+                  x: e.clientX,
+                  y: e.clientY,
+                  left: e.currentTarget.scrollLeft,
+                  top: e.currentTarget.scrollTop,
+                };
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                const p = panStart.current;
+                if (!p) return;
+                e.currentTarget.scrollLeft = p.left - (e.clientX - p.x);
+                e.currentTarget.scrollTop = p.top - (e.clientY - p.y);
+              }}
+              onPointerUp={() => {
+                panStart.current = null;
+              }}
+              onPointerCancel={() => {
+                panStart.current = null;
+              }}
+            >
+              <div className="muse-canvas-stage" style={{ width: CANVAS_WIDTH * zoom, height: CANVAS_HEIGHT * zoom }}>
+                <div
+                  ref={workspaceRef}
+                  className="muse-canvas"
+                  style={{ transform: `scale(${zoom})`, transformOrigin: 'top left' }}
+                  aria-label="Spatial board editor"
+                  onClick={() => setSelected(null)}
+                >
+                  {guides.map((g, idx) => (
+                    <div
+                      key={`${g.axis}-${g.pos}-${idx}`}
+                      className={`muse-guide muse-guide-${g.axis}`}
+                      style={g.axis === 'x' ? { left: g.pos } : { top: g.pos }}
+                      aria-hidden="true"
+                    />
+                  ))}
+
+                  {board.items.map((it) => {
+                    const v = it.kind === 'visual' ? visuals.find((p) => p.id === it.visualId) : null;
+                    const { w, h } = itemBox(it);
+                    const isSelected = selected === it.id;
+                    const broken = !!v && (brokenIds.has(v.id) || v.src.startsWith('idb:'));
+                    return (
+                      <div
+                        key={it.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={v ? `Move ${v.title}` : `Move note: ${it.kind === 'note' ? it.text : ''}`}
+                        aria-pressed={isSelected}
+                        className={`muse-canvas-item ${it.kind === 'note' ? `muse-note muse-note-${it.color}` : ''} ${isSelected ? 'selected' : ''}`}
+                        style={{
+                          left: it.x,
+                          top: it.y,
+                          width: w,
+                          height: h,
+                          touchAction: panning ? 'auto' : 'none',
+                        }}
+                        onPointerDown={(e) => handleItemPointerDown(e, it)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={finishPointer}
+                        onPointerCancel={finishPointer}
+                        onKeyDown={(e) => keyNudge(e, it)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelected(it.id);
+                        }}
+                      >
+                        {it.kind === 'visual' && v && !broken ? (
+                          <>
+                            <img src={v.src} alt={v.title} draggable={false} onError={() => markBroken(v.id)} />
+                            <span>{v.title}</span>
+                          </>
+                        ) : it.kind === 'visual' ? (
+                          <div className="muse-canvas-missing">
+                            <strong>Unavailable image</strong>
+                            <small>{v?.title ?? 'Reference removed'}</small>
+                          </div>
+                        ) : (
+                          <p>{it.text}</p>
+                        )}
+                        {isSelected && (
+                          <button
+                            type="button"
+                            className="muse-resize-handle"
+                            aria-label={`Resize ${v?.title ?? 'note'}`}
+                            title="Drag to resize"
+                            onPointerDown={(e) => handleResizePointerDown(e, it)}
+                            onPointerMove={handlePointerMove}
+                            onPointerUp={finishPointer}
+                            onPointerCancel={finishPointer}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {!board.items.length && (
+                    <div className="muse-blank">
+                      <h3>Your next direction starts here.</h3>
+                      <p>Collect references from Discover or pin a note to begin arranging your moodboard.</p>
+                      <div className="muse-blank-actions">
+                        <button className="muse-primary" onClick={() => go('discover')}>
+                          Find an image
+                        </button>
+                        <button onClick={() => setDialog({ type: 'new-note' })}>Add a note</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {selectedItem && (
+              <div className="muse-inspector" aria-label="Selected item controls">
+                <strong>{chosenVisual?.title ?? 'Note'}</strong>
+                {selectedItem.kind === 'note' ? (
+                  <>
+                    <label className="muse-inspector-note">
+                      Edit note
+                      <textarea
+                        value={selectedItem.text}
+                        maxLength={240}
+                        rows={2}
+                        onChange={(e) => updateNote(e.target.value)}
+                      />
+                    </label>
+                    <div className="muse-color-options muse-color-inline" role="group" aria-label="Note color">
+                      {(['yellow', 'pink', 'blue'] as const).map((c) => (
+                        <button
+                          type="button"
+                          key={c}
+                          aria-label={`${c} note`}
+                          aria-pressed={selectedItem.color === c}
+                          onClick={() => updateNoteColor(c)}
+                          className={`muse-color-${c} ${selectedItem.color === c ? 'chosen' : ''}`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <label>
+                    Image size
+                    <input
+                      type="range"
+                      min="120"
+                      max="320"
+                      step="20"
+                      value={selectedItem.width ?? 220}
+                      onChange={(e) => resizeItem(Number(e.target.value))}
+                    />
+                  </label>
+                )}
+
+                <div className="muse-layer-controls" role="group" aria-label="Layer order">
+                  <button
+                    disabled={selectedIndex <= 0}
+                    onClick={() => reorderItem('backward')}
+                    title="Send backward"
+                  >
+                    Send back
+                  </button>
+                  <button
+                    disabled={selectedIndex >= board.items.length - 1}
+                    onClick={() => reorderItem('forward')}
+                    title="Bring forward"
+                  >
+                    Bring forward
+                  </button>
+                </div>
+
+                <div className="muse-nudge" role="group" aria-label="Move selected item">
+                  {[
+                    [0, -16, '↑'],
+                    [-16, 0, '←'],
+                    [16, 0, '→'],
+                    [0, 16, '↓'],
+                  ].map(([x, y, label]) => (
+                    <button
+                      key={label}
+                      aria-label={`Move ${label}`}
+                      onClick={() => moveItem(selectedItem.id, selectedItem.x + Number(x), selectedItem.y + Number(y))}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <label>
+                  Move to board
+                  <select aria-label="Move to board" value="" onChange={(e) => moveToBoard(e.target.value)}>
+                    <option value="">Choose board</option>
+                    {boards
+                      .filter((b) => b.id !== boardId)
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+
+                <button className="muse-danger-text" onClick={removeItem}>
+                  Remove item
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      {dialog && (
+        <div
+          className="muse-dialog-cover"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setDialog(null);
+          }}
+        >
+          <div
+            className="muse-dialog"
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              dialog.type === 'visual'
+                ? 'Visual details'
+                : dialog.type === 'save'
+                  ? 'Save visual to board'
+                  : dialog.type === 'new-board'
+                    ? 'Create a board'
+                    : dialog.type === 'rename-board'
+                      ? 'Rename board'
+                      : 'Create a note'
+            }
+          >
+            <div className="muse-dialog-top">
+              <span className="muse-eyebrow">
+                {dialog.type === 'visual'
+                  ? 'Discover / Image details'
+                  : dialog.type === 'save'
+                    ? 'Collect an idea'
+                    : dialog.type === 'new-board'
+                      ? 'New board'
+                      : dialog.type === 'rename-board'
+                        ? 'Board settings'
+                        : 'Add a note'}
+              </span>
+              <button aria-label="Close dialog" onClick={() => setDialog(null)}>
+                ×
+              </button>
+            </div>
+
+            {dialog.type === 'visual' && inspectedVisual ? (
+              <div className="muse-visual-detail">
+                <div className="muse-visual-detail-image">
+                  {brokenIds.has(inspectedVisual.id) || inspectedVisual.src.startsWith('idb:') ? (
+                    <div className="muse-broken-frame">
+                      <span>Image unavailable</span>
+                      <small>Re-import this file to view it again.</small>
+                    </div>
+                  ) : (
+                    <img src={inspectedVisual.src} alt={inspectedVisual.title} />
+                  )}
+                </div>
+                <div className="muse-visual-detail-info">
+                  <h3>{inspectedVisual.title}</h3>
+                  <p>
+                    {inspectedVisual.origin === 'upload'
+                      ? 'Personal image stored locally in your browser. Optimized copies are preserved across reloads.'
+                      : 'Part of the curated sample inspiration library. Save it to a board to arrange in Studio.'}
+                  </p>
+                  <dl>
+                    <div>
+                      <dt>Category</dt>
+                      <dd>{inspectedVisual.category}</dd>
+                    </div>
+                    <div>
+                      <dt>Tags</dt>
+                      <dd>{inspectedVisual.tags.join(' · ')}</dd>
+                    </div>
+                    <div>
+                      <dt>Source</dt>
+                      <dd>{inspectedVisual.credit}</dd>
+                    </div>
+                  </dl>
+                  <div className="muse-detail-actions">
+                    <button
+                      type="button"
+                      className="muse-primary"
+                      onClick={() => setDialog({ type: 'save', visualId: inspectedVisual.id })}
+                    >
+                      + Save to a board
+                    </button>
+                    {inspectedVisual.origin === 'upload' && (
+                      <button
+                        type="button"
+                        className="muse-danger-text"
+                        onClick={() => void removeUpload(inspectedVisual)}
+                      >
+                        Delete upload
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : dialog.type === 'save' ? (
+              <>
+                {(() => {
+                  const targetVisual = visuals.find((v) => v.id === dialog.visualId);
+                  return targetVisual ? (
+                    <div className="muse-save-preview">
+                      {!brokenIds.has(targetVisual.id) && !targetVisual.src.startsWith('idb:') && (
+                        <img src={targetVisual.src} alt="" />
+                      )}
+                      <div>
+                        <strong>{targetVisual.title}</strong>
+                        <small>{targetVisual.category}</small>
+                      </div>
+                    </div>
+                  ) : null;
+                })()}
+                <h3>Save to a board</h3>
+                <p>Choose a board for this visual, or create a new one.</p>
+                <div className="muse-dialog-boards">
+                  {boards.map((b) => {
+                    const already = b.items.some((it) => it.kind === 'visual' && it.visualId === dialog.visualId);
+                    return (
+                      <div className="muse-dialog-board-row" key={b.id}>
+                        <button onClick={() => saveVisual(dialog.visualId, b.id, false)}>
+                          <span aria-hidden="true">▦</span>
+                          <strong>{b.name}</strong>
+                          <small>
+                            {already ? 'Already on board · ' : ''}
+                            {plural(b.items.length, 'item')}
+                          </small>
+                          <b>{already ? '↗' : '+'}</b>
+                        </button>
+                        {already && (
+                          <button
+                            type="button"
+                            className="muse-duplicate-chip"
+                            onClick={() => saveVisual(dialog.visualId, b.id, true)}
+                          >
+                            Add copy
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <button
+                  className="muse-dialog-link"
+                  onClick={() => {
+                    setBoardName('');
+                    setBoardDescription('');
+                    setDialog({ type: 'new-board', visualId: dialog.visualId });
+                  }}
+                >
+                  + Create a new board instead
+                </button>
+              </>
+            ) : dialog.type === 'new-board' ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  newBoard(dialog.visualId);
+                }}
+              >
+                <h3>Give it a name.</h3>
+                <p>Start a board for a project, mood, or visual direction.</p>
+                <label>
+                  Board name
+                  <input
+                    autoFocus
+                    maxLength={48}
+                    placeholder="e.g. Summer campaign direction"
+                    value={boardName}
+                    onChange={(e) => setBoardName(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Description (optional)
+                  <input
+                    maxLength={140}
+                    placeholder="Short note on what this board explores"
+                    value={boardDescription}
+                    onChange={(e) => setBoardDescription(e.target.value)}
+                  />
+                </label>
+                <button className="muse-dialog-submit" disabled={!boardName.trim()} type="submit">
+                  Create board ↗
+                </button>
+              </form>
+            ) : dialog.type === 'rename-board' && renamingBoard ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  renameBoard();
+                }}
+              >
+                <h3>Edit board details.</h3>
+                <p>Give this direction a name and optional note you’ll recognize later.</p>
+                <label>
+                  Board name
+                  <input
+                    autoFocus
+                    maxLength={48}
+                    value={boardName}
+                    onChange={(e) => setBoardName(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Description (optional)
+                  <input
+                    maxLength={140}
+                    placeholder="Short note on what this board explores"
+                    value={boardDescription}
+                    onChange={(e) => setBoardDescription(e.target.value)}
+                  />
+                </label>
+                <button className="muse-dialog-submit" disabled={!boardName.trim()} type="submit">
+                  Save changes ↗
+                </button>
+              </form>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addNote();
+                }}
+              >
+                <h3>Make a note.</h3>
+                <p>Pin a thought beside your references.</p>
+                <label>
+                  Your note
+                  <textarea
+                    autoFocus
+                    maxLength={240}
+                    rows={4}
+                    value={noteText}
+                    placeholder="What’s the idea here?"
+                    onChange={(e) => setNoteText(e.target.value)}
+                  />
+                </label>
+                <div className="muse-color-options" role="group" aria-label="Note color">
+                  {(['yellow', 'pink', 'blue'] as const).map((c) => (
+                    <button
+                      type="button"
+                      key={c}
+                      aria-label={`${c} note`}
+                      aria-pressed={noteColor === c}
+                      onClick={() => setNoteColor(c)}
+                      className={`muse-color-${c} ${noteColor === c ? 'chosen' : ''}`}
+                    />
+                  ))}
+                </div>
+                <button className="muse-dialog-submit" disabled={!noteText.trim()} type="submit">
+                  Add to canvas ↗
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

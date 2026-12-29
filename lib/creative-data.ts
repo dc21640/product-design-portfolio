@@ -41,17 +41,17 @@ export const archivedVisuals = legacyVisuals;
 
 export type BoardItem =
   | {id:string; kind:'visual'; visualId:string; x:number; y:number; width?:number}
-  | {id:string; kind:'note'; text:string; color:'yellow'|'pink'|'blue'; x:number; y:number; width?:number};
-export type MuseBoard = {id:string; name:string; description:string; items:BoardItem[]; createdAt:number};
+  | {id:string; kind:'note'; text:string; color:'yellow'|'pink'|'blue'; x:number; y:number; width?:number; height?:number};
+export type MuseBoard = {id:string; name:string; description:string; items:BoardItem[]; createdAt:number; updatedAt?:number};
 export const seedBoards: MuseBoard[] = [
-  {id:'board-textures', name:'Quiet structures', description:'Material, negative space and considered form.', createdAt:Date.UTC(2026,9,14),items:[
+  {id:'board-textures', name:'Quiet structures', description:'Material, negative space and considered form.', createdAt:Date.UTC(2026,9,14), updatedAt:Date.UTC(2026,9,14), items:[
     {id:'i-01',kind:'visual',visualId:'photo-brick',x:50,y:75},
     {id:'i-02',kind:'visual',visualId:'poster-05',x:325,y:70},
     {id:'i-03',kind:'visual',visualId:'photo-grass',x:620,y:96},
     {id:'i-04',kind:'note',text:'What if the interface felt more like a well-loved book than a dashboard?',color:'yellow',x:365,y:396},
     {id:'i-05',kind:'visual',visualId:'poster-03',x:98,y:396},
   ]},
-  {id:'board-light', name:'Light & perspective', description:'Color, imagery and moments worth keeping.', createdAt:Date.UTC(2026,9,27),items:[
+  {id:'board-light', name:'Light & perspective', description:'Color, imagery and moments worth keeping.', createdAt:Date.UTC(2026,9,27), updatedAt:Date.UTC(2026,9,27), items:[
     {id:'i-06',kind:'visual',visualId:'photo-coffee',x:58,y:68},
     {id:'i-07',kind:'visual',visualId:'poster-02',x:333,y:106},
     {id:'i-08',kind:'visual',visualId:'street-5',x:622,y:50},

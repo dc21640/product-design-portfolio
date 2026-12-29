@@ -1679,3 +1679,14 @@
     animation: none !important;
   }
 }
+
+.cp-contextual-hint {
+  margin: -10px 0 20px;
+  padding: 10px 14px;
+  border-left: 2px solid var(--accent);
+  background: rgba(181, 202, 188, 0.06);
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.55;
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+}

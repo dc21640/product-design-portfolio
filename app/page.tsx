@@ -3,7 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { AboutPreview } from "@/components/about-preview";
 import { SelectedWork } from "@/components/selected-work";
+import { RollHomeSpotlight } from "@/components/roll-home-spotlight";
 import "./selected-work.css";
+import "./mobile-concepts.css";
 import { projects, site } from "@/lib/site";
 
 export default function Home() {
@@ -35,9 +37,13 @@ export default function Home() {
               {project.title}<span className="refined-index-arrow" aria-hidden="true">↗</span>
             </a>
           ))}
+          <a href="#project-roll">
+            ROLL<span className="refined-index-arrow" aria-hidden="true">↗</span>
+          </a>
         </div>
       </nav>
       <SelectedWork />
+      <RollHomeSpotlight />
       <AboutPreview />
     </main>
   );

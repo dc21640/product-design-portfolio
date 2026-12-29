@@ -6,6 +6,7 @@ import { SelectedWork } from "@/components/selected-work";
 import { RollHomeSpotlight } from "@/components/roll-home-spotlight";
 import "./selected-work.css";
 import "./mobile-concepts.css";
+import "./project-showcase.css";
 import { projects, site } from "@/lib/site";
 
 export default function Home() {

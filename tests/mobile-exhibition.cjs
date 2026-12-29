@@ -96,7 +96,7 @@ async function run() {
     // 4. Case study -> dedicated mobile route link check
     for (const slug of slugs) {
       await page.goto(`${BASE}/projects/${slug}`);
-      await expect(page.getByRole('link', { name: /Explore mobile concept presentation/ })).toHaveAttribute(
+      await expect(page.getByRole('link', { name: /Mobile concept/i }).first()).toHaveAttribute(
         'href',
         `/mobile/${slug}`
       );

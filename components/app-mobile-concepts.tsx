@@ -413,16 +413,16 @@ export const museMobileScreens: ConceptScreenDef[] = [
             <span className="ms-pill" style={{ background: '#eee3d5', color: '#352f29' }}>Type</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-            <div style={{ height: 116, borderRadius: 8, overflow: 'hidden' }}>
+            <div style={{ height: 154, borderRadius: 8, overflow: 'hidden' }}>
               <img src="/editorial/street-1.jpg" alt="" className="ms-img" />
             </div>
-            <div style={{ height: 116, borderRadius: 8, overflow: 'hidden' }}>
+            <div style={{ height: 154, borderRadius: 8, overflow: 'hidden' }}>
               <img src="/demo-media/poster-02.jpg" alt="" className="ms-img" />
             </div>
-            <div style={{ height: 100, borderRadius: 8, overflow: 'hidden' }}>
+            <div style={{ height: 150, borderRadius: 8, overflow: 'hidden' }}>
               <img src="/demo-media/poster-04.jpg" alt="" className="ms-img" />
             </div>
-            <div style={{ height: 100, borderRadius: 8, overflow: 'hidden' }}>
+            <div style={{ height: 150, borderRadius: 8, overflow: 'hidden' }}>
               <img src="/demo-media/photo-coffee.jpg" alt="" className="ms-img" />
             </div>
           </div>
@@ -619,16 +619,21 @@ export const exposureMobileScreens: ConceptScreenDef[] = [
             <span className="ms-pill">Approved</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
-            {['/editorial/street-1.jpg', '/editorial/street-2.jpg', '/editorial/street-3.jpg', '/editorial/street-4.jpg'].map(
-              (src, i) => (
-                <div key={src} style={{ position: 'relative', height: 108, borderRadius: 6, overflow: 'hidden' }}>
-                  <img src={src} alt="" className="ms-img" />
-                  <span style={{ position: 'absolute', bottom: 4, right: 5, fontSize: 10, color: i < 2 ? '#e8c594' : '#fff' }}>
-                    {i < 2 ? '♥' : '♡'}
-                  </span>
-                </div>
-              )
-            )}
+            {[
+              '/editorial/street-1.jpg',
+              '/editorial/street-2.jpg',
+              '/editorial/street-3.jpg',
+              '/editorial/street-4.jpg',
+              '/editorial/street-5.jpg',
+              '/editorial/street-6.jpg',
+            ].map((src, i) => (
+              <div key={src} style={{ position: 'relative', height: 96, borderRadius: 6, overflow: 'hidden' }}>
+                <img src={src} alt="" className="ms-img" />
+                <span style={{ position: 'absolute', bottom: 4, right: 5, fontSize: 10, color: i < 2 ? '#e8c594' : '#fff' }}>
+                  {i < 2 ? '♥' : '♡'}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
         <div className="ms-tabbar">

@@ -32,6 +32,7 @@ export function Navigation() {
     };
   }, [open]);
   const onWork = pathname === "/" || pathname.startsWith("/projects/") || pathname.startsWith("/lab/") || pathname.startsWith("/study/");
+  const onMobile = pathname.startsWith("/mobile");
 
   return <header className="site-header" ref={header} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -49,6 +50,7 @@ export function Navigation() {
           setOpen(false);
           if (pathname === "/") document.getElementById("work")?.focus({ preventScroll: true });
         }}>Work</Link>
+        <Link className={onMobile ? "active" : ""} aria-current={onMobile ? "page" : undefined} href="/mobile" onClick={() => setOpen(false)}>Mobile</Link>
         <Link className={pathname === "/about" ? "active" : ""} aria-current={pathname === "/about" ? "page" : undefined} href="/about" onClick={() => setOpen(false)}>About</Link>
         <a href={site.resumeUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>Résumé <span className="nav-external" aria-hidden="true">↗</span></a>
         <a className="nav-contact" href={`mailto:${site.email}`} onClick={() => setOpen(false)}>Contact <ArrowUpRight size={16}/></a>

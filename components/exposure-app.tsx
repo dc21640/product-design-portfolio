@@ -760,6 +760,13 @@ export function ExposureApp() {
             </div>
           </div>
 
+          {!batchMode && (
+            <p className="xp-contextual-hint">
+              {counts.total === 0
+                ? 'Import photos (JPG, PNG, WebP) to begin your review.'
+                : 'Select any photograph to open full-size Review (arrows navigate, 1–5 rate, P pick, X reject), or use Favorites to cull quickly.'}
+            </p>
+          )}
           {batchMode && (
             <div className="xp-batch-bar" role="region" aria-label="Batch actions">
               <span>{batchIds.size} marked</span>

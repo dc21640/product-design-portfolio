@@ -1342,6 +1342,14 @@ export function MuseApp() {
               <button className="muse-primary" onClick={() => void exportBoardImage()} disabled={exporting}>
                 {exporting ? 'Exporting…' : 'Export image (PNG)'}
               </button>
+              <details className="muse-tips">
+                <summary>Canvas tips</summary>
+                <div className="muse-tips-panel">
+                  <p><strong>Select</strong> any image or note to resize, reorder layers, move across boards, or remove it.</p>
+                  <p><strong>Arrange</strong> by dragging on the canvas, dragging corner handles to resize, or nudging with arrow keys.</p>
+                  <p><strong>History</strong> — Ctrl/⌘+Z undoes edits; Delete removes the selected element.</p>
+                </div>
+              </details>
               <details className="product-menu" ref={boardMenuRef}>
                 <summary>Board options</summary>
                 <div>

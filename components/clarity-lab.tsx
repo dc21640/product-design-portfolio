@@ -821,6 +821,15 @@ export function ClarityLab() {
                 Search up to {CLARITY_MAX_SOURCES} text sources · Ctrl/⌘ + Enter to search. Evidence queries run
                 independently against included sources (no hidden chat memory).
               </p>
+              {!answer && !loading && (
+                <p className="cp-contextual-hint">
+                  {docs.length === 0
+                    ? 'Start by adding a source with Add Sources + (paste notes or import TXT/MD), or load the fictional samples below.'
+                    : includedDocs.length === 0
+                      ? 'Include at least one source in Sources to enable search.'
+                      : 'Choose Search sources to retrieve matching passages. Click any citation badge to inspect the exact source text beside your answer.'}
+                </p>
+              )}
 
               {!!sessionHistory.length && (
                 <div className="cp-session-history" aria-label="Current session questions">

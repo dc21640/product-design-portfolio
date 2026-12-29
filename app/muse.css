@@ -1186,3 +1186,42 @@
     transition: none;
   }
 }
+
+.muse-tips {
+  position: relative;
+}
+
+.muse-tips > summary {
+  padding: 0 12px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.muse-tips-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  width: min(300px, 82vw);
+  z-index: 60;
+  padding: 14px 16px;
+  border: 1px solid #d7c9b9;
+  background: #fffdf9;
+  color: #352f29;
+  box-shadow: 0 12px 32px rgba(53, 47, 41, 0.14);
+  border-radius: 6px;
+}
+
+.muse-tips-panel p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #45382d;
+}
+
+.muse-tips-panel p:last-child {
+  margin-bottom: 0;
+}

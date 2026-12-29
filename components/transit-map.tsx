@@ -819,6 +819,15 @@ export function TransitMap() {
             ) : (
               <>
                 <h2>Where are you heading?</h2>
+                {!plan && (
+                  <p className="tf-contextual-hint">
+                    {!stopIndex.has(from)
+                      ? 'Choose a starting stop to begin.'
+                      : !stopIndex.has(to)
+                        ? 'Now choose a destination stop.'
+                        : 'Check your travel date and time, then select Find Routes.'}
+                  </p>
+                )}
                 <form onSubmit={searchTrip} className="tf-trip-form">
                   <TransitStopCombobox
                     id="tf-from"

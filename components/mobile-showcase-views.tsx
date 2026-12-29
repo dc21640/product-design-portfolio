@@ -1,7 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { ArrowUpRight } from '@/components/icons';
 import { IPhoneFrame, MobileFlowExplorer } from '@/components/mobile-frame';
+import {
+  DesktopMobileCompare,
+  MobileNextProject,
+  PresentationModeButton,
+  type PresentationSlide,
+} from '@/components/mobile-exhibition-kit';
 import { rollScreens } from '@/components/roll-screens';
 import {
   clarityMobileScreens,
@@ -9,9 +16,122 @@ import {
   museMobileScreens,
   transitMobileScreens,
 } from '@/components/app-mobile-concepts';
+import { productScreenshots } from '@/lib/product-screenshots';
 
-const coreFlowIds = ['home', 'create', 'invite', 'album', 'recap'];
+const coreFlowIds = ['welcome', 'home', 'create', 'invite', 'album', 'add-photos', 'viewer', 'recap'];
 const coreFlow = coreFlowIds.map((id) => rollScreens.find((s) => s.id === id)!);
+
+const rollSlides: PresentationSlide[] = [
+  {
+    kicker: 'Independent mobile product concept',
+    title: 'ROLL.',
+    body: 'Every perspective. One shared memory. A private collaborative album concept built for small groups of friends.',
+    note: 'Visual concept only — no live multiuser backend, accounts, or cloud storage.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="01 · Welcome">
+        {rollScreens[0].render()}
+      </IPhoneFrame>
+    ),
+  },
+  {
+    kicker: 'The problem',
+    title: 'Shared memories fragment across five phones.',
+    body: 'Group chats compress photos and bury favorite shots beneath replies. Public social apps reward performance over candid memory keeping.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="02 · Home">
+        {rollScreens[1].render()}
+      </IPhoneFrame>
+    ),
+  },
+  {
+    kicker: 'Journey A · Create & invite',
+    title: 'Start private by default.',
+    body: 'Organizers name the event, set an optional Reveal timer, and verify invite-only visibility before inviting a single person.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="03 · Create Album">
+        {rollScreens[2].render()}
+      </IPhoneFrame>
+    ),
+  },
+  {
+    kicker: 'Journey A · Invite friends',
+    title: 'Dinner-table QR invitation.',
+    body: 'Friends scan once or open an expiring link — clearly previewing privacy expectations and members before joining.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="04 · Invite Friends">
+        {rollScreens[3].render()}
+      </IPhoneFrame>
+    ),
+  },
+  {
+    kicker: 'Journey D · Privacy',
+    title: 'Transparent joining.',
+    body: 'Invited friends see exact contributor counts and the absence of public feeds or follower graphs before accepting.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="11 · Accept Invitation">
+        {rollScreens[10].render()}
+      </IPhoneFrame>
+    ),
+  },
+  {
+    kicker: 'Journey B · Contribute',
+    title: 'Add multiple frames without friction.',
+    body: 'Numbered selection rings and an original-quality indicator replace opaque messaging-app compression.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="06 · Add Photos">
+        {rollScreens[5].render()}
+      </IPhoneFrame>
+    ),
+  },
+  {
+    kicker: 'Journey C · Relive together',
+    title: 'Filter by every friend’s perspective.',
+    body: 'Contributor chips let participants browse the whole weekend or jump straight to one friend’s roll.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="05 · Shared Album">
+        {rollScreens[4].render()}
+      </IPhoneFrame>
+    ),
+  },
+  {
+    kicker: 'Journey C · Photo viewer',
+    title: 'Full-screen frames, quiet reactions.',
+    body: 'Photography takes the full canvas with subtle contributor credit and comments instead of public likes counts.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="07 · Photo Viewer">
+        {rollScreens[6].render()}
+      </IPhoneFrame>
+    ),
+  },
+  {
+    kicker: 'Journey E · The Reveal',
+    title: 'A shared pause before unlocking.',
+    body: 'Optional morning reveal lets everyone experience the night’s perspectives simultaneously without manipulative streak mechanics.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="08 · The Reveal">
+        {rollScreens[7].render()}
+      </IPhoneFrame>
+    ),
+  },
+  {
+    kicker: 'Completion & validation',
+    title: 'Keepsake recap & next steps.',
+    body: 'Editorial recap turns 42 scattered shots into one calm visual story. Next step: validate invite trust and Reveal timing with real friend groups.',
+    visual: () => (
+      <IPhoneFrame theme="roll" size="large" title="09 · Album Recap">
+        {rollScreens[8].render()}
+      </IPhoneFrame>
+    ),
+  },
+];
+
+const rollJourneys = [
+  { label: 'Journey A', title: 'Create a shared memory', text: 'Create album → Name event → Pick cover → Invite friends → View album.' },
+  { label: 'Journey B', title: 'Contribute photographs', text: 'Open empty or active roll → Select frames → Review count → Add to collection.' },
+  { label: 'Journey C', title: 'Relive an event', text: 'Browse shared grid → Filter by friend → Inspect full-screen frame → Explore recap.' },
+  { label: 'Journey D', title: 'Privacy & permissions', text: 'Accept invitation clearly → Manage members → Control downloads → Leave cleanly.' },
+  { label: 'Journey E', title: 'The Reveal', text: 'Optional delayed unlock shows what members see before and after development.' },
+];
 
 export function RollConceptView() {
   return (
@@ -29,14 +149,15 @@ export function RollConceptView() {
             </p>
             <div className="mc-hero-actions">
               <a className="mc-btn-primary" href="#walkthrough">
-                Explore walkthrough ↓
+                Explore prototype ↓
               </a>
+              <PresentationModeButton deckTitle="ROLL — Mobile Product Concept" slides={rollSlides} />
               <Link className="mc-btn-secondary" href="/mobile">
                 All mobile concepts ↗
               </Link>
             </div>
             <p className="mc-concept-banner">
-              Visual product concept — interactive screen walkthrough only. No live accounts, multiuser syncing, or
+              Visual product concept — interactive screen prototype only. No live accounts, multiuser syncing, or
               cloud photo storage are implemented.
             </p>
           </div>
@@ -60,7 +181,7 @@ export function RollConceptView() {
         </div>
       </section>
 
-      {/* 2. Problem & Opportunity */}
+      {/* 2. Problem, Scenario & Five Core Journeys */}
       <section className="mc-section">
         <div className="mc-shell">
           <div className="mc-section-head">
@@ -72,47 +193,38 @@ export function RollConceptView() {
               there.
             </p>
           </div>
-          <div className="mc-two-col">
-            <div className="mc-info-card">
-              <h3>The problem</h3>
-              <ul>
-                <li>Friends hesitate to share full sets of candid photos inside noisy public social apps.</li>
-                <li>Messaging threads compress images and bury favorite frames under days of replies.</li>
-                <li>No one sees the whole story until weeks later — if ever.</li>
-              </ul>
-            </div>
-            <div className="mc-info-card">
-              <h3>Primary user scenario</h3>
-              <p>
-                Four friends spend an autumn weekend in Blacksburg. One creates a private album and shares a QR code at
-                dinner. Everyone contributes photos during the trip, unlocks them together via{' '}
-                <strong>The Reveal</strong>, and saves a calm editorial recap of the weekend.
-              </p>
-            </div>
+          <div className="mc-journeys-grid">
+            {rollJourneys.map((j) => (
+              <div className="mc-info-card" key={j.label} style={{ padding: 20 }}>
+                <p className="mc-kicker" style={{ marginBottom: 6 }}>{j.label}</p>
+                <h3 style={{ fontSize: 16, marginBottom: 6 }}>{j.title}</h3>
+                <p style={{ fontSize: 13, margin: 0 }}>{j.text}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 3. Interactive Core Walkthrough */}
+      {/* 3. Interactive Core Prototype */}
       <section className="mc-section" id="walkthrough">
         <div className="mc-shell">
           <MobileFlowExplorer
-            kicker="Interactive concept walkthrough"
-            heading="Home → Create → Invite → Album → Recap"
+            kicker="Interactive concept prototype"
+            heading="Welcome → Home → Create → Invite → Album → Recap"
             screens={coreFlow}
           />
         </div>
       </section>
 
-      {/* 4. All 10 High-Fidelity Screens */}
+      {/* 4. All 12 High-Fidelity Screens */}
       <section className="mc-section" id="screens">
         <div className="mc-shell">
           <div className="mc-section-head">
             <p className="mc-kicker">Complete mobile screen system</p>
-            <h2>Ten art-directed concept screens.</h2>
+            <h2>Twelve art-directed concept screens.</h2>
             <p>
               Built as editable React and CSS iPhone-proportioned mockups using authentic bundled editorial photography
-              and safe-area spacing — never flattened wireframe boxes.
+              and safe-area spacing — including privacy acceptance and empty-album states.
             </p>
           </div>
           <div className="mc-gallery-grid">
@@ -129,18 +241,18 @@ export function RollConceptView() {
       <section className="mc-section">
         <div className="mc-shell mc-spotlight">
           <div>
-            <p className="mc-kicker">Signature feature concept</p>
+            <p className="mc-kicker">Signature feature concept · Journey E</p>
             <h2 style={{ fontSize: 'clamp(28px, 3.6vw, 44px)', letterSpacing: '-0.035em', margin: '0 0 14px' }}>
               The Reveal turns photo sharing into a shared pause.
             </h2>
             <p style={{ fontSize: 16, lineHeight: 1.65, color: 'var(--portfolio-body)' }}>
               Inspired by waiting for a disposable camera to develop, friends can optionally keep uploads hidden until
-              the next morning. Everyone discovers the night’s perspectives together — with zero public likes or
-              algorithmic pressure.
+              the next morning. Everyone discovers the night’s perspectives together — with zero public likes,
+              streaks, or coercive engagement mechanics.
             </p>
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 20, flexWrap: 'wrap' }}>
-            <IPhoneFrame theme="roll" title="08 · The Reveal">
+            <IPhoneFrame theme="roll" title="08 · The Reveal (Ready)">
               {rollScreens[7].render()}
             </IPhoneFrame>
             <IPhoneFrame theme="roll" title="09 · Album Recap">
@@ -197,16 +309,15 @@ export function RollConceptView() {
               </ul>
             </div>
           </div>
-          <div className="mc-hero-actions" style={{ marginTop: 40 }}>
-            <Link className="mc-btn-primary" href="/mobile">
-              View all 5 mobile concepts →
-            </Link>
-            <Link className="mc-btn-secondary" href="/#work">
-              ← Back to portfolio
-            </Link>
-          </div>
         </div>
       </section>
+
+      <MobileNextProject
+        label="Continue the exhibition"
+        title="Clarity AI Mobile"
+        category="AI tools · Evidence-first research"
+        href="/mobile/clarity-ai"
+      />
     </main>
   );
 }
@@ -214,24 +325,25 @@ export function RollConceptView() {
 export function MobileHubView() {
   return (
     <main id="main" tabIndex={-1} className="mc-page">
-      {/* Hero */}
+      {/* Exhibition Hero */}
       <section className="mc-hero">
         <div className="mc-shell">
-          <p className="mc-kicker">Mobile product design</p>
-          <h1 style={{ fontSize: 'clamp(40px, 5.5vw, 72px)', maxWidth: 820 }}>
-            Five products designed for the palm of your hand.
+          <p className="mc-kicker">Mobile product design exhibition</p>
+          <h1 style={{ fontSize: 'clamp(42px, 5.8vw, 78px)', maxWidth: 860 }}>
+            Designed for the way we move.
           </h1>
           <p className="mc-hero-sub">
-            Introducing <strong>ROLL</strong> — an original private photo-sharing concept — alongside native mobile
-            adaptations reimagining Clarity AI, TransitFlow, Muse, and Exposure for touch-first interactions.
+            Five explorations in mobile interaction, from shared memories and creative tools to research, photography,
+            and navigation.
           </p>
-          <p className="mc-concept-banner" style={{ maxWidth: 740 }}>
-            These mobile screens are high-fidelity design concepts built as editable React/CSS iPhone mockups — not
-            shipped native iOS/Android applications or live multiuser backends. Each existing web application remains
-            interactive under <code>/lab/*</code>.
+          <p className="mc-concept-banner" style={{ maxWidth: 760 }}>
+            <strong>ROLL</strong> is an original mobile product concept. <strong>Clarity AI</strong>,{' '}
+            <strong>TransitFlow</strong>, <strong>Muse</strong>, and <strong>Exposure</strong> are proposed mobile
+            adaptations of working web applications available under <code>/lab/*</code>. All 36 phone screens are
+            editable React/CSS prototypes — not shipped native apps.
           </p>
           <nav className="mc-jump-nav" aria-label="Jump to mobile concept">
-            <a href="#roll">ROLL (New)</a>
+            <a href="#roll">ROLL (New concept)</a>
             <a href="#clarity-ai">Clarity AI</a>
             <a href="#transitflow">TransitFlow</a>
             <a href="#muse">Muse</a>
@@ -240,24 +352,24 @@ export function MobileHubView() {
         </div>
       </section>
 
-      {/* Featured New Concept: ROLL */}
+      {/* 1. ROLL — Multi-phone spread */}
       <section className="mc-section" id="roll">
         <div className="mc-shell mc-spotlight">
           <div>
-            <p className="mc-kicker">Featured new concept</p>
-            <h2 style={{ fontSize: 'clamp(34px, 4.5vw, 56px)', letterSpacing: '-0.04em', margin: '0 0 12px' }}>
+            <p className="mc-kicker">New mobile concept · 12 screens</p>
+            <h2 style={{ fontSize: 'clamp(36px, 4.6vw, 58px)', letterSpacing: '-0.04em', margin: '0 0 12px' }}>
               ROLL.
             </h2>
-            <p style={{ fontSize: 19, color: 'var(--portfolio-text)', margin: '0 0 12px' }}>
+            <p style={{ fontSize: 20, color: 'var(--portfolio-text)', margin: '0 0 12px' }}>
               Every perspective. One shared memory.
             </p>
             <p style={{ fontSize: 15, lineHeight: 1.65, color: 'var(--portfolio-body)', margin: '0 0 24px' }}>
-              A private collaborative album app with 10 art-directed screens, delayed group reveals, QR invites, and
-              calm editorial recaps — zero public feeds, zero likes race.
+              Private collaborative albums with dinner-table QR invites, privacy-first joining, delayed group reveals,
+              and calm editorial recaps — zero public feeds.
             </p>
             <div className="mc-hero-actions">
               <Link className="mc-btn-primary" href="/mobile/roll">
-                Open full ROLL case study →
+                Explore ROLL concept →
               </Link>
             </div>
           </div>
@@ -272,7 +384,7 @@ export function MobileHubView() {
         </div>
       </section>
 
-      {/* Clarity AI Mobile Adaptation */}
+      {/* 2. Clarity AI — Strong desktop <-> mobile evidence comparison */}
       <section className="mc-section" id="clarity-ai">
         <div className="mc-shell">
           <div className="mc-section-head">
@@ -280,40 +392,30 @@ export function MobileHubView() {
             <h2>Clarity AI — Mobile Research Workspace</h2>
             <p>
               Adapts evidence-first research to narrow viewports with full-screen citation sheets, stacked source
-              comparison, and clear separation between evidence search and optional AI synthesis.
+              comparison, and strict separation between evidence search and optional AI synthesis.
             </p>
             <div className="mc-hero-actions" style={{ marginTop: 18 }}>
+              <Link className="mc-btn-primary" href="/mobile/clarity-ai">
+                Explore Concept →
+              </Link>
               <Link className="mc-btn-secondary" href="/lab/clarity-ai">
-                Open working web app ↗
-              </Link>
-              <Link className="mc-btn-secondary" href="/projects/clarity-ai">
-                Case study
+                Try web app <ArrowUpRight size={16} />
               </Link>
             </div>
           </div>
-          <MobileFlowExplorer
-            kicker="6 mobile concept screens"
-            heading="Clarity AI touch workflow"
-            screens={clarityMobileScreens}
+          <DesktopMobileCompare
+            productName="Clarity AI"
+            desktop={productScreenshots['clarity-ai'].desktop}
+            mobileTheme="dark"
+            mobileTitle="Citation inspector"
+            mobileScreen={clarityMobileScreens[3].render}
+            rationale="Replaces the sticky desktop split-pane inspector with a full-screen citation sheet and stacked comparison cards so quotes remain effortless to read on a phone."
+            webHref="/lab/clarity-ai"
           />
-          <div className="mc-decision-strip">
-            <div>
-              <strong>Mobile design decision</strong>
-              <p>Replaced the desktop split-pane inspector with a full-screen citation sheet so reading stays comfortable at 390px without losing the active question.</p>
-            </div>
-            <div>
-              <strong>Touch &amp; gesture model</strong>
-              <p>Stacked source-comparison cards, thumb-reachable scope toggles, and one-tap return paths back to the exact answer excerpt.</p>
-            </div>
-            <div>
-              <strong>Concept vs. live app</strong>
-              <p>The working web app at <code>/lab/clarity-ai</code> runs real retrieval and exports; these mobile frames illustrate a native iOS adaptation.</p>
-            </div>
-          </div>
         </div>
       </section>
 
-      {/* TransitFlow Mobile Adaptation */}
+      {/* 3. TransitFlow — Map-first route explorer */}
       <section className="mc-section" id="transitflow">
         <div className="mc-shell">
           <div className="mc-section-head">
@@ -321,15 +423,14 @@ export function MobileHubView() {
             <h2>TransitFlow — Mobile Trip Planner</h2>
             <p>
               Native bottom-sheet planning paired with a dark Blacksburg map, distinct transfer markers, and honest
-              scheduled-only labels. Route examples shown inside the mockups are concept illustrations derived from
-              the app’s synthetic sample timetable.
+              scheduled-only labels derived from the synthetic sample timetable.
             </p>
             <div className="mc-hero-actions" style={{ marginTop: 18 }}>
-              <Link className="mc-btn-secondary" href="/lab/transitflow">
-                Open working web app ↗
+              <Link className="mc-btn-primary" href="/mobile/transitflow">
+                Explore Concept →
               </Link>
-              <Link className="mc-btn-secondary" href="/projects/transitflow">
-                Case study
+              <Link className="mc-btn-secondary" href="/lab/transitflow">
+                Try web app <ArrowUpRight size={16} />
               </Link>
             </div>
           </div>
@@ -338,65 +439,42 @@ export function MobileHubView() {
             heading="TransitFlow touch workflow"
             screens={transitMobileScreens}
           />
-          <div className="mc-decision-strip">
-            <div>
-              <strong>Mobile design decision</strong>
-              <p>Bottom-sheet trip planning keeps the dark Blacksburg map visible above active results instead of burying the route behind a full-page form.</p>
-            </div>
-            <div>
-              <strong>Touch &amp; gesture model</strong>
-              <p>Large stop-search rows with Stop ID disambiguation, quick Leave/Arrive toggle, and amber transfer rings separating each leg visually.</p>
-            </div>
-            <div>
-              <strong>Concept vs. live app</strong>
-              <p>The live GTFS planner runs at <code>/lab/transitflow</code>; mockups display illustrative sample times labeled scheduled only.</p>
-            </div>
-          </div>
         </div>
       </section>
 
-      {/* Muse Mobile Adaptation */}
+      {/* 4. Muse — Editorial collage */}
       <section className="mc-section" id="muse">
-        <div className="mc-shell">
-          <div className="mc-section-head">
+        <div className="mc-shell mc-spotlight">
+          <div>
             <p className="mc-kicker">Mobile adaptation · Creative &amp; expressive</p>
-            <h2>Muse — Mobile Creative Studio</h2>
-            <p>
-              Translates Muse’s warm editorial gallery and spatial moodboard editor into calm bottom-sheet saving and
-              focused touch controls.
+            <h2 style={{ fontSize: 'clamp(28px, 3.6vw, 44px)', letterSpacing: '-0.035em', margin: '0 0 14px' }}>
+              Muse — Mobile Creative Studio
+            </h2>
+            <p style={{ fontSize: 16, lineHeight: 1.65, color: 'var(--portfolio-body)', margin: '0 0 24px' }}>
+              Translates Muse’s warm editorial gallery and spatial canvas into calm bottom-sheet saving and focused
+              contextual touch controls.
             </p>
-            <div className="mc-hero-actions" style={{ marginTop: 18 }}>
-              <Link className="mc-btn-secondary" href="/lab/muse">
-                Open working web app ↗
+            <div className="mc-hero-actions">
+              <Link className="mc-btn-primary" href="/mobile/muse">
+                Explore Concept →
               </Link>
-              <Link className="mc-btn-secondary" href="/projects/muse">
-                Case study
+              <Link className="mc-btn-secondary" href="/lab/muse">
+                Try web app <ArrowUpRight size={16} />
               </Link>
             </div>
           </div>
-          <MobileFlowExplorer
-            kicker="6 mobile concept screens"
-            heading="Muse touch workflow"
-            screens={museMobileScreens}
-          />
-          <div className="mc-decision-strip">
-            <div>
-              <strong>Mobile design decision</strong>
-              <p>Splits discovery, saving, and canvas arrangement into focused bottom sheets so small screens never feel crowded by desktop toolbars.</p>
-            </div>
-            <div>
-              <strong>Touch &amp; gesture model</strong>
-              <p>Contextual bottom controls appear only for the selected item (Note, Resize, Undo), keeping photography unobstructed.</p>
-            </div>
-            <div>
-              <strong>Concept vs. live app</strong>
-              <p>The functional browser studio lives at <code>/lab/muse</code> with IndexedDB persistence and PNG/JSON export.</p>
-            </div>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 18, flexWrap: 'wrap' }}>
+            <IPhoneFrame theme="warm" size="compact" title="Discover gallery">
+              {museMobileScreens[0].render()}
+            </IPhoneFrame>
+            <IPhoneFrame theme="warm" title="Touch Studio">
+              {museMobileScreens[4].render()}
+            </IPhoneFrame>
           </div>
         </div>
       </section>
 
-      {/* Exposure Mobile Adaptation */}
+      {/* 5. Exposure — Large cinematic photography beside compact mobile reviewer */}
       <section className="mc-section" id="exposure" style={{ borderBottom: 0 }}>
         <div className="mc-shell">
           <div className="mc-section-head">
@@ -404,34 +482,28 @@ export function MobileHubView() {
             <h2>Exposure — Mobile Photography Workflow</h2>
             <p>
               Edge-to-edge darkroom culling, vertically stacked frame comparison, local-only client proofing, and
-              honest original-file ZIP export.
+              exact-byte ZIP export adapted for one-handed review.
             </p>
             <div className="mc-hero-actions" style={{ marginTop: 18 }}>
-              <Link className="mc-btn-secondary" href="/lab/exposure">
-                Open working web app ↗
+              <Link className="mc-btn-primary" href="/mobile/exposure">
+                Explore Concept →
               </Link>
-              <Link className="mc-btn-secondary" href="/projects/exposure">
-                Case study
+              <Link className="mc-btn-secondary" href="/lab/exposure">
+                Try web app <ArrowUpRight size={16} />
               </Link>
             </div>
           </div>
-          <MobileFlowExplorer
-            kicker="6 mobile concept screens"
-            heading="Exposure touch workflow"
-            screens={exposureMobileScreens}
-          />
-          <div className="mc-decision-strip">
-            <div>
-              <strong>Mobile design decision</strong>
-              <p>Edge-to-edge uncropped review keeps photography primary while stacking frame comparisons vertically for confident one-handed culling.</p>
+          <div className="mc-exhibit-exposure">
+            <div className="mc-exhibit-photo">
+              <img
+                src="/editorial/street-2.jpg"
+                alt="Street photography sample frame featured in Exposure mobile culling concept"
+              />
             </div>
-            <div>
-              <strong>Touch &amp; gesture model</strong>
-              <p>Swipe between frames, tap explicit Pick/Reject buttons, and keep photographer ratings strictly separate from client proofing approvals.</p>
-            </div>
-            <div>
-              <strong>Concept vs. live app</strong>
-              <p>Real IndexedDB import, culling, proofing simulation, and exact-byte ZIP export run at <code>/lab/exposure</code>.</p>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <IPhoneFrame theme="exposure" title="Full-screen reviewer">
+                {exposureMobileScreens[1].render()}
+              </IPhoneFrame>
             </div>
           </div>
         </div>

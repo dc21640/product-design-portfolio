@@ -86,7 +86,7 @@ export const rollScreens: ConceptScreenDef[] = [
               style={{
                 position: 'absolute',
                 inset: 0,
-                background: 'linear-gradient(to top, rgba(18,17,16,0.92), transparent 62%)',
+                background: 'linear-gradient(to top, rgba(18,17,16,0.94) 0%, rgba(18,17,16,0.68) 44%, transparent 74%)',
               }}
             />
             <div style={{ position: 'absolute', left: 12, right: 12, bottom: 12 }}>
@@ -522,6 +522,94 @@ export const rollScreens: ConceptScreenDef[] = [
           Leave album
         </div>
       </div>
+    ),
+  },
+  {
+    id: 'invite-accept',
+    label: 'Accept Invite',
+    title: '11 · Accept Invitation',
+    description: 'Clear privacy expectations and contributor count shown before someone agrees to join a private roll.',
+    theme: 'roll',
+    hotspotHint: 'Tap phone to preview the empty album state.',
+    render: () => (
+      <div
+        className="ms-pad"
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          gap: 12,
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ height: 116, borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.14)' }}>
+          <img src="/editorial/street-5.jpg" alt="" className="ms-img" />
+        </div>
+        <div style={{ fontSize: 9, letterSpacing: '0.16em', color: '#e9a16b', textTransform: 'uppercase' }}>
+          Private invitation
+        </div>
+        <div style={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.025em', lineHeight: 1.2 }}>
+          Sam invited you to Blacksburg Autumn.
+        </div>
+        <div className="ms-card" style={{ textAlign: 'left', display: 'grid', gap: 4, fontSize: 10 }}>
+          <strong style={{ fontSize: 10 }}>What to expect</strong>
+          <span className="ms-muted">Invite-only album · 4 friends joined.</span>
+          <span className="ms-muted">No public feed, ads, or follower graph.</span>
+        </div>
+        <div className="ms-btn-full ms-pill-roll">Join shared album</div>
+        <span className="ms-muted" style={{ fontSize: 9 }}>Decline invitation</span>
+      </div>
+    ),
+  },
+  {
+    id: 'empty-album',
+    label: 'Empty Album',
+    title: '12 · Empty Album',
+    description: 'Calm starting state guiding the first photo upload or dinner-table QR invite without overwhelming chrome.',
+    theme: 'roll',
+    render: () => (
+      <>
+        <div
+          className="ms-pad"
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            alignItems: 'center',
+            textAlign: 'center',
+            gap: 12,
+          }}
+        >
+          <div
+            style={{
+              width: 72,
+              height: 72,
+              borderRadius: 18,
+              border: '1.5px dashed rgba(233,161,107,0.55)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 26,
+              color: '#e9a16b',
+            }}
+          >
+            +
+          </div>
+          <div style={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.025em' }}>Your roll starts here.</div>
+          <p className="ms-muted" style={{ maxWidth: 196, margin: 0, lineHeight: 1.5 }}>
+            Add your first few shots or share the invite code so friends can drop in their perspective.
+          </p>
+          <div className="ms-btn-full ms-pill-roll" style={{ maxWidth: 190 }}>
+            Add first photos
+          </div>
+          <span className="ms-pill" style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.2)' }}>
+            Show QR invite
+          </span>
+        </div>
+        <RollTabs active="albums" />
+      </>
     ),
   },
 ];

@@ -52,7 +52,15 @@ export const clarityMobileScreens: ConceptScreenDef[] = [
           { t: 'Research principles', m: '41 words · Included', on: true },
           { t: 'IA draft notes', m: '36 words · Excluded', on: false },
         ].map((s) => (
-          <div key={s.t} className="ms-card ms-row" style={{ opacity: s.on ? 1 : 0.65 }}>
+          <div
+            key={s.t}
+            className="ms-card ms-row"
+            style={
+              s.on
+                ? undefined
+                : { background: 'rgba(255,255,255,0.025)', borderColor: 'rgba(255,255,255,0.06)' }
+            }
+          >
             <div>
               <div style={{ fontSize: 11, fontWeight: 600 }}>{s.t}</div>
               <div className="ms-muted" style={{ fontSize: 9 }}>{s.m}</div>
@@ -208,7 +216,7 @@ export const transitMobileScreens: ConceptScreenDef[] = [
           <rect width="260" height="320" fill="#181c24" />
           <path d="M0 90 L260 120 M60 0 L95 320 M180 0 L150 320 M0 210 L260 180" stroke="#262c38" strokeWidth="2" />
           <path d="M40 240 Q110 150 130 95 T210 60" stroke="#226699" strokeWidth="5" fill="none" strokeLinecap="round" />
-          <path d="M220 220 Q150 165 130 95 T75 40" stroke="#cc5500" strokeWidth="4.5" fill="none" strokeLinecap="round" opacity="0.85" />
+          <path d="M220 220 Q150 165 130 95 T75 40" stroke="#b04400" strokeWidth="4.5" fill="none" strokeLinecap="round" opacity="0.85" />
           <circle cx="130" cy="95" r="7" fill="#f2c14e" stroke="#111316" strokeWidth="2" />
           <circle cx="80" cy="195" r="5" fill="#52c4a0" stroke="#fff" strokeWidth="1.5" />
         </svg>
@@ -281,7 +289,7 @@ export const transitMobileScreens: ConceptScreenDef[] = [
             <div style={{ display: 'flex', gap: 4 }}>
               <span className="ms-pill" style={{ background: '#226699', color: '#fff' }}>HWA</span>
               <span className="ms-muted">→</span>
-              <span className="ms-pill" style={{ background: '#cc5500', color: '#fff' }}>HWB</span>
+              <span className="ms-pill" style={{ background: '#b04400', color: '#fff' }}>HWB</span>
             </div>
             <span style={{ fontSize: 9, color: '#52c4a0', fontWeight: 600 }}>Fastest</span>
           </div>
@@ -308,7 +316,7 @@ export const transitMobileScreens: ConceptScreenDef[] = [
           <rect width="260" height="320" fill="#181c24" />
           <path d="M0 100 L260 100 M0 200 L260 200 M130 0 L130 320" stroke="#242934" strokeWidth="1.5" />
           <line x1="130" y1="220" x2="130" y2="128" stroke="#226699" strokeWidth="7" strokeLinecap="round" />
-          <line x1="130" y1="128" x2="130" y2="54" stroke="#cc5500" strokeWidth="7" strokeLinecap="round" />
+          <line x1="130" y1="128" x2="130" y2="54" stroke="#b04400" strokeWidth="7" strokeLinecap="round" />
           <circle cx="130" cy="220" r="8" fill="#2ea085" stroke="#fff" strokeWidth="2.5" />
           <circle cx="130" cy="128" r="9" fill="#f2c14e" stroke="#111316" strokeWidth="2.5" />
           <circle cx="130" cy="54" r="8" fill="#d96b62" stroke="#fff" strokeWidth="2.5" />
@@ -352,7 +360,7 @@ export const transitMobileScreens: ConceptScreenDef[] = [
         <div className="ms-card" style={{ background: '#2b2416', borderColor: 'rgba(242,193,78,0.4)', fontSize: 10 }}>
           Transfer at same stop · <strong>7 min wait</strong>
         </div>
-        <div className="ms-card" style={{ borderLeft: '3px solid #cc5500', display: 'grid', gap: 4 }}>
+        <div className="ms-card" style={{ borderLeft: '3px solid #b04400', display: 'grid', gap: 4 }}>
           <strong style={{ fontSize: 11 }}>HWB · North connector</strong>
           <span className="ms-muted">Board 09:32 · Sample campus</span>
           <span className="ms-muted">Arrive 09:42 · Sample north</span>
@@ -532,8 +540,8 @@ export const museMobileScreens: ConceptScreenDef[] = [
         >
           <div
             style={{
-              width: 112,
-              height: 118,
+              width: 100,
+              height: 102,
               borderRadius: 6,
               overflow: 'hidden',
               border: '2px solid #8f5c3c',
@@ -545,9 +553,9 @@ export const museMobileScreens: ConceptScreenDef[] = [
           <div
             style={{
               position: 'absolute',
-              right: 12,
-              bottom: 18,
-              width: 108,
+              right: 10,
+              bottom: 12,
+              width: 116,
               padding: 8,
               borderRadius: 6,
               background: '#f6ecc4',

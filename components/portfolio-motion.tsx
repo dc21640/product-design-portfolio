@@ -27,6 +27,9 @@ const REVEAL_SELECTORS = [
   ".case-feature",
   ".case-section > h2",
   ".case-section > p",
+  ".flow-steps > li",
+  ".ownership-list > li",
+  ".task-row",
   ".case-comparison > figure",
   ".case-screen",
   ".iteration-card",
@@ -71,6 +74,9 @@ export function PortfolioMotion() {
       }
       document.querySelectorAll<HTMLElement>(".work-card-preview").forEach((el) => {
         el.style.removeProperty("--parallax-y");
+      });
+      document.querySelectorAll<HTMLElement>(".work-card-heading").forEach((el) => {
+        el.style.removeProperty("--title-y");
       });
       document.querySelectorAll<HTMLElement>(".case-feature .product-screenshot").forEach((el) => {
         el.style.removeProperty("--feature-y");
@@ -252,6 +258,10 @@ export function PortfolioMotion() {
           const centerProgress = (rect.top + rect.height * 0.5 - vh * 0.5) / vh;
           const clamped = Math.max(-1, Math.min(1, centerProgress));
           frame.style.setProperty("--parallax-y", `${(clamped * cardAmp).toFixed(2)}px`);
+          const heading = frame.closest(".work-card")?.querySelector<HTMLElement>(".work-card-heading");
+          if (heading) {
+            heading.style.setProperty("--title-y", compactNow ? "0px" : `${(-clamped * 6).toFixed(2)}px`);
+          }
         });
 
         const featureAmp = compactNow ? 8 : 18;

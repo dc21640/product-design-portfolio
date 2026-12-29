@@ -20,7 +20,7 @@
   --space-1:8px; --space-2:12px; --space-3:16px; --space-4:24px;
   --space-5:32px; --space-6:48px; --space-7:64px; --space-8:96px;
   --radius-small:6px; --radius-media:8px; --radius-button:999px;
-  --motion-button:380ms; --motion-card:560ms; --motion-reveal:760ms; --motion-stagger:100ms;
+  --motion-button:400ms; --motion-card:580ms; --motion-reveal:780ms; --motion-stagger:100ms;
   --motion-distance:64px; --motion-distance-sm:40px; --motion-image-scale:1.055;
   --motion-ease:cubic-bezier(.16,1,.3,1); --motion-spring:cubic-bezier(.22,1,.36,1.18);
   --focus-ring:#d1e0d6; --duration-fast:160ms; --ease-out:cubic-bezier(.2,.7,.2,1);

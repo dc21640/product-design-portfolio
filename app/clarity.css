@@ -95,12 +95,15 @@
   border-color: var(--accent);
   color: var(--portfolio-on-accent);
   font-weight: 600;
+  box-shadow: 0 4px 16px rgba(181, 202, 188, 0.14);
 }
 
 .clarity-product .cp-primary:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
   color: var(--portfolio-on-accent);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(181, 202, 188, 0.22);
 }
 
 /* Workspace header */
@@ -109,7 +112,7 @@
   gap: 12px;
   align-items: center;
   padding: 16px max(24px, calc((100vw - 1160px) / 2));
-  background: rgba(17, 18, 20, 0.94);
+  background: #141518;
   border-bottom: 1px solid var(--line);
 }
 

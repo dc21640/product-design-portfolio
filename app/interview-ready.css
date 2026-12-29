@@ -1,15 +1,15 @@
 /* Case-study evidence and locally stored usability-study tools. */
 .framing-layout { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:30px 0 0; }
-.framing-layout>div { border:1px solid #dbe0d8;padding:22px 23px;background:#fff;min-width:0; }
-.framing-layout>div:nth-child(2) {background:var(--evidence-bg);border-color:transparent;}
-.evidence-field-name {font-weight:750;letter-spacing:.085em;font-size:11px;color:var(--evidence-accent);line-height:1.5;display:block;}
-.framing-layout p {font-size:16px;line-height:1.65;margin:11px 0 0;color:#303b35;}
-.artifact-disclosure {font-size:13px!important;line-height:1.65!important;color:#5d685e!important;}
-.design-alternatives {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:25px 0 0;}
-.design-option {min-width:0;border:1px solid #d8dfd7;background:#fff;display:flex;flex-direction:column;}
-.design-option-chosen {outline:2px solid var(--evidence-accent);outline-offset:-2px;}
-.design-option-head {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:13px 14px;font-size:10px;font-weight:750;letter-spacing:.035em;color:#5b685c;}
-.design-option-chosen .design-option-head {color:var(--evidence-accent);}
+.framing-layout>div { border:1px solid var(--line);padding:22px 23px;background:var(--surface);min-width:0;border-radius:var(--radius-small); }
+.framing-layout>div:nth-child(2) {background:var(--subtle);border-color:rgba(181,202,188,.35);}
+.evidence-field-name {font-weight:600;letter-spacing:0;font-size:12px;color:var(--accent);line-height:1.5;display:block;}
+.framing-layout p {font-size:16px;line-height:1.65;margin:11px 0 0;color:var(--body);}
+.artifact-disclosure {font-size:13px!important;line-height:1.65!important;color:var(--secondary)!important;}
+.design-alternatives {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:25px 0 0;}
+.design-option {min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:var(--radius-media);display:flex;flex-direction:column;}
+.design-option-chosen {border-color:var(--accent);box-shadow:0 0 0 1px rgba(181,202,188,.35);}
+.design-option-head {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:13px 14px;font-size:12px;font-weight:500;letter-spacing:0;color:var(--secondary);border-bottom:1px solid var(--line);}
+.design-option-chosen .design-option-head {color:var(--accent);}
 .design-option-head span:last-child {letter-spacing:0;text-align:right;}
 .decision-sketch {height:162px;margin:0 12px;position:relative;border:1px solid #e0e5df;background:#f6f7f4;overflow:hidden;}
 .decision-sketch>div:not(.sketch-line) {position:absolute;}
@@ -39,20 +39,20 @@
 .sketch-note {left:36%;bottom:8px;width:29%;height:39px;transform:rotate(2deg);background:#f4e6b2;box-shadow:0 2px 5px #00000017;}
 .sketch-line {left:28%;top:85px;width:45%;height:1px;border-top:1px dashed #8b6757;transform:rotate(-14deg);}
 .design-option-copy {padding:18px 16px 21px;flex:1;}
-.design-option-copy h3 {font-size:18px;font-weight:650;line-height:1.22;letter-spacing:-.025em;margin:0 0 13px;color:#213329;}
-.design-option-copy p {font-size:13px;line-height:1.6;color:#536154;margin:0 0 9px;}
-.design-option-copy p strong {color:#2c4233;}
-.task-table {border:1px solid #d6dfd7;margin-top:27px;}
+.design-option-copy h3 {font-size:18px;font-weight:600;line-height:1.25;letter-spacing:-.02em;margin:0 0 13px;color:var(--ink);}
+.design-option-copy p {font-size:13px;line-height:1.6;color:var(--secondary);margin:0 0 9px;}
+.design-option-copy p strong {color:var(--ink);}
+.task-table {border:1px solid var(--line);border-radius:var(--radius-media);overflow:hidden;margin-top:27px;background:var(--surface);}
 .task-row {display:grid;grid-template-columns:1.2fr 1fr 1fr;}
-.task-row>div,.task-row>span {padding:16px;border-right:1px solid #e3e8e1;border-bottom:1px solid #e3e8e1;line-height:1.56;font-size:13px;color:#435449;}
+.task-row>div,.task-row>span {padding:16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);line-height:1.56;font-size:13px;color:var(--body);}
 .task-row>div:last-child,.task-row>span:last-child {border-right:0;}
 .task-row:last-child>div {border-bottom:0;}
-.task-row-head {background:var(--evidence-bg);}
-.task-row-head>span {font-size:11px;font-weight:750;letter-spacing:.06em;color:var(--evidence-deep);}
-.task-row b {color:var(--evidence-accent);}
-.ownership-heading {font-size:18px;font-weight:680;letter-spacing:-.02em;margin:24px 0 12px;}
-.ownership-list {padding-left:23px;margin:0 0 23px;color:#46564b;font-size:15px;line-height:1.65;}
+.task-row-head {background:var(--subtle);}
+.task-row-head>span {font-size:12px;font-weight:600;letter-spacing:0;color:var(--accent);}
+.task-row b {color:var(--accent);}
+.ownership-heading {font-size:18px;font-weight:600;letter-spacing:-.02em;margin:24px 0 12px;color:var(--ink);}
+.ownership-list {padding-left:23px;margin:0 0 23px;color:var(--body);font-size:15px;line-height:1.65;}
 .ownership-list li {padding:4px 0;}
 @media(max-width:1030px) { .design-alternatives {grid-template-columns:1fr 1fr;} }
-@media(max-width:720px) { .framing-layout,.design-alternatives {grid-template-columns:1fr;} .design-option {max-width:none;} .decision-sketch {height:180px;} .task-row-head {display:none;} .task-row {display:block;border-top:1px solid #e3e8e1;} .task-row>div {border:0;padding:8px 15px;font-size:14px;} .task-row>div:first-child {padding-top:15px;font-weight:620;} .task-row>div:last-child {padding-bottom:15px;} }
+@media(max-width:720px) { .framing-layout,.design-alternatives {grid-template-columns:1fr;} .design-option {max-width:none;} .decision-sketch {height:180px;} .task-row-head {display:none;} .task-row {display:block;border-top:1px solid var(--line);} .task-row>div {border:0;padding:8px 15px;font-size:14px;} .task-row>div:first-child {padding-top:15px;font-weight:600;color:var(--ink);} .task-row>div:last-child {padding-bottom:15px;} }
 /* Clarity: selecting a citation must reveal the *matching* evidence, not only the first 1,600 characters. */

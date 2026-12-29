@@ -7,9 +7,11 @@
 .product-backbar-context strong {font-weight:500;font-size:16px;}
 .product-backbar-context p {margin:4px 0 0;color:var(--portfolio-muted);font-size:14px;line-height:1.5;}
 .product-backbar-links {display:flex;gap:20px;flex-shrink:0;}
-.product-backbar-links a {display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--portfolio-body);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:6px;transition:color var(--duration-fast) var(--ease-out),text-decoration-color var(--duration-fast) var(--ease-out);}
+.product-backbar-links a {display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--portfolio-body);text-decoration:none;position:relative;transition:color var(--motion-button) var(--motion-ease),transform var(--motion-button) var(--motion-spring);}
 .product-backbar-links a:last-child {color:var(--portfolio-accent);}
-.product-backbar-links a:hover {color:var(--portfolio-text);text-decoration-color:currentColor;}
+.product-backbar-links a::after {content:"";position:absolute;left:0;right:0;bottom:8px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform var(--motion-button) var(--motion-ease);}
+.product-backbar-links a:hover {color:var(--portfolio-text);}
+.product-backbar-links a:hover::after {transform:scaleX(1);}
 .product-backbar a:focus-visible {outline-color:var(--portfolio-accent);}
 @media(max-width:1024px){.product-backbar{flex-wrap:wrap;gap:4px 24px;}.product-backbar-links{flex-wrap:wrap;gap:0 20px;}}
 .product-page #app-workspace {max-width:1800px;margin:auto;scroll-margin-top:72px;}

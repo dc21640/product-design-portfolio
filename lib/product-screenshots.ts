@@ -2,8 +2,8 @@ import type {Project} from '@/lib/site';
 export type ScreenshotAsset = {src:string; width:number; height:number; alt:string};
 export const productScreenshots: Record<Project['slug'], {desktop:ScreenshotAsset; mobile:ScreenshotAsset}> = {
  'clarity-ai': {
-  desktop:{src:'/product-previews/clarity-ai-evidence-desktop.webp',width:2480,height:1700,alt:'Clarity AI evidence-search answer with a source citation and save controls. The quoted notes are explicitly fictional demo content.'},
-  mobile:{src:'/product-previews/clarity-ai-evidence-mobile.webp',width:716,height:1760,alt:'Clarity AI mobile source excerpt with the supporting passage highlighted and full source disclosure. Fictional demonstration notes.'}
+  desktop:{src:'/product-previews/clarity-ai-dark-desktop.webp',width:2480,height:1716,alt:'Dark Clarity AI evidence-search response beside its matching source, highlighted passage, citation and save controls. The quoted notes are explicitly fictional demo content.'},
+  mobile:{src:'/product-previews/clarity-ai-dark-mobile.webp',width:716,height:1776,alt:'Dark Clarity AI mobile source excerpt with the supporting passage highlighted and full source disclosure. Fictional demonstration notes.'}
  },
  transitflow:{
   desktop:{src:'/product-previews/transitflow-stops-desktop.webp',width:2880,height:1746,alt:'TransitFlow published-route map beside selected Blacksburg stops, their identifiers, and date and departure-time controls. Published schedules, not live tracking.'},

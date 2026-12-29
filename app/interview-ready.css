@@ -56,9 +56,3 @@
 @media(max-width:1030px) { .design-alternatives {grid-template-columns:1fr 1fr;} }
 @media(max-width:720px) { .framing-layout,.design-alternatives {grid-template-columns:1fr;} .design-option {max-width:none;} .decision-sketch {height:180px;} .task-row-head {display:none;} .task-row {display:block;border-top:1px solid #e3e8e1;} .task-row>div {border:0;padding:8px 15px;font-size:14px;} .task-row>div:first-child {padding-top:15px;font-weight:620;} .task-row>div:last-child {padding-bottom:15px;} }
 /* Clarity: selecting a citation must reveal the *matching* evidence, not only the first 1,600 characters. */
-.cp-matched-excerpt {margin:16px 0;padding:15px;background:#f2efff;border-left:3px solid #7362b7;}
-.cp-matched-excerpt strong {font-size:12px;font-weight:750;color:#544392;}
-.cp-matched-excerpt blockquote {margin:9px 0 0;font-size:14px;line-height:1.7;color:#3b3157;white-space:pre-wrap;overflow-wrap:anywhere;}
-.cp-full-source {padding:12px 0;border-top:1px solid #e3e3e9;font-size:14px;color:#364437;}
-.cp-full-source summary {font-size:13px;cursor:pointer;font-weight:700;color:#53469b;min-height:34px;}
-.cp-full-source p {overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px;line-height:1.7;color:#566257;}

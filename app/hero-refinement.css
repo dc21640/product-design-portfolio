@@ -1,11 +1,11 @@
 /* Cinematic homepage composition; shared brand tokens live in portfolio-tokens.css. */
 .portfolio-home {outline-offset:-4px;}
 .refined-hero {position:relative;isolation:isolate;background:#0c0e10;overflow:hidden;}
-.hero-backdrop {position:absolute;inset:0;z-index:-2;}
+.hero-backdrop {position:absolute;inset:-6% 0;z-index:-2;will-change:transform;transform:translate3d(0,var(--hero-parallax,0px),0) scale(var(--hero-scale,1.06));transform-origin:center;}
 .hero-backdrop img {object-fit:cover;object-position:70% 55%;}
 /* These masks control image contrast, rather than adding decorative color. */
 .refined-hero::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(10,11,13,.95) 0%,rgba(10,11,13,.88) 50%,rgba(10,11,13,.55) 75%,rgba(10,11,13,.25) 100%),linear-gradient(0deg,var(--canvas) 0%,transparent 24%);}
-.hero-content {min-height:clamp(620px,calc(100svh - 72px),840px);display:flex;flex-direction:column;justify-content:center;padding-top:64px;padding-bottom:24px;}
+.hero-content {min-height:clamp(620px,calc(100svh - 72px),840px);display:flex;flex-direction:column;justify-content:center;padding-top:64px;padding-bottom:24px;transform:translate3d(0,var(--hero-content-shift,0px),0);opacity:var(--hero-content-opacity,1);will-change:transform,opacity;}
 .hero-discipline {margin:0 0 20px;font-size:14px;line-height:1.5;font-weight:500;color:var(--accent);}
 .refined-hero h1 {max-width:760px;margin:0;font-size:clamp(44px,5.3vw,72px);line-height:1.06;letter-spacing:-.045em;font-weight:600;color:var(--ink);text-wrap:balance;}
 .refined-hero-description {max-width:54ch;margin:24px 0 0;font-size:17px;line-height:1.65;color:var(--body);text-wrap:pretty;}

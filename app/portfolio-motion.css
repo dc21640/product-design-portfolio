@@ -1,0 +1,579 @@
+/* High-impact, art-directed motion language shared across portfolio pages.
+   Clarity AI and app workspaces keep their own restrained precision feedback. */
+
+body {
+  overflow-x: clip;
+}
+
+/* Route entrance transition (app/template.tsx) */
+@media (prefers-reduced-motion: no-preference) {
+  .page-transition {
+    animation: portfolio-page-in 380ms var(--motion-ease) both;
+  }
+
+  @keyframes portfolio-page-in {
+    from {
+      opacity: 0.92;
+      transform: translate3d(0, 14px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+}
+
+/* Header scroll elevation & animated navigation links */
+.site-header {
+  transition: background 280ms var(--motion-ease), border-color 280ms var(--motion-ease), box-shadow 280ms var(--motion-ease);
+}
+
+.site-header[data-scrolled="true"] {
+  background: rgba(17, 18, 20, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+.wordmark-monogram {
+  transition: transform var(--motion-button) var(--motion-spring);
+}
+
+.wordmark-monogram span {
+  display: inline-block;
+  transition: transform var(--motion-button) var(--motion-spring);
+}
+
+.nav-links > a {
+  position: relative;
+  transition: color var(--motion-button) var(--motion-ease), transform var(--motion-button) var(--motion-spring);
+}
+
+.nav-links > a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 1.5px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-button) var(--motion-ease);
+}
+
+.nav-links > a.active {
+  text-decoration: none;
+}
+
+.nav-links > a.active::after {
+  transform: scaleX(1);
+}
+
+/* Major action buttons — animated background wipe, lift, magnetic pull & arrow travel */
+:is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  will-change: transform;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transition:
+    transform var(--motion-button) var(--motion-spring),
+    border-color var(--motion-button) var(--motion-ease),
+    background-color var(--motion-button) var(--motion-ease),
+    color var(--motion-button) var(--motion-ease),
+    box-shadow var(--motion-button) var(--motion-ease);
+}
+
+:is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try)::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 42% 42% 0 0 / 28% 28% 0 0;
+  background: var(--portfolio-text);
+  transform: translate3d(0, 108%, 0) scale(1.06);
+  transition:
+    transform var(--motion-button) var(--motion-ease),
+    border-radius var(--motion-button) var(--motion-ease);
+}
+
+:is(.button-secondary, .study-secondary)::before {
+  background: #2f3f36;
+}
+
+:is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try) svg,
+:is(.study-try, .button-primary, .button-secondary, .work-card-case) [aria-hidden="true"] {
+  flex-shrink: 0;
+  display: inline-block;
+  transition: transform var(--motion-button) var(--motion-spring);
+}
+
+/* Dual-layer sliding label support */
+.btn-label {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+  line-height: 1.4;
+}
+
+.btn-label > span {
+  display: inline-block;
+  transition: transform var(--motion-button) var(--motion-ease);
+}
+
+/* Project index links (below hero) */
+.refined-index-links a {
+  position: relative;
+  transition: color var(--motion-button) var(--motion-ease), transform var(--motion-button) var(--motion-spring);
+}
+
+.refined-index-links a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-button) var(--motion-ease);
+}
+
+.refined-index-arrow {
+  display: inline-block;
+  transition: transform var(--motion-button) var(--motion-spring), color var(--motion-button) var(--motion-ease);
+}
+
+/* Dramatic project cards — lift, perspective tilt, inner image scale & parallax */
+.work-card {
+  position: relative;
+  transition: border-color var(--motion-card) var(--motion-ease);
+}
+
+.work-card-heading h3 a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  transition: color var(--motion-card) var(--motion-ease), transform var(--motion-card) var(--motion-spring);
+}
+
+.work-card-heading h3 a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 1.5px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-card) var(--motion-ease);
+}
+
+.work-card h3 svg {
+  opacity: 0.45;
+  transform: translate3d(-6px, 6px, 0);
+  transition: transform var(--motion-card) var(--motion-spring), opacity var(--motion-card) var(--motion-ease), color var(--motion-card) var(--motion-ease);
+}
+
+.work-card-headline {
+  transition: color var(--motion-card) var(--motion-ease), transform var(--motion-card) var(--motion-ease);
+}
+
+.work-card-visual {
+  perspective: 1400px;
+  transform-origin: center;
+  transition: transform var(--motion-card) var(--motion-spring);
+}
+
+.work-card-preview {
+  position: relative;
+  transform: perspective(1400px) translate3d(0, var(--parallax-y, 0px), 0) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
+  transition:
+    transform var(--motion-card) var(--motion-spring),
+    border-color var(--motion-card) var(--motion-ease),
+    box-shadow var(--motion-card) var(--motion-ease);
+}
+
+.work-card-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(520px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(181, 202, 188, 0.14), transparent 55%);
+  transition: opacity var(--motion-card) var(--motion-ease);
+}
+
+.work-card-preview .screenshot-case-link {
+  overflow: hidden;
+}
+
+.work-card-preview img {
+  transform: none;
+  transition: transform var(--motion-card) var(--motion-ease);
+}
+
+.work-card-visual figcaption {
+  transition: color var(--motion-card) var(--motion-ease);
+}
+
+.work-card-visual figcaption svg {
+  transition: transform var(--motion-card) var(--motion-spring);
+}
+
+/* Editorial secondary links & arrows */
+.work-card-demo,
+.case-quick-demo,
+.back-link,
+.inline-link,
+.button-text,
+.footer-aside a,
+.footer-bottom a {
+  position: relative;
+  transition: color var(--motion-button) var(--motion-ease), transform var(--motion-button) var(--motion-spring), text-decoration-color var(--motion-button) var(--motion-ease);
+}
+
+.work-card-demo svg,
+.case-quick-demo svg,
+.back-link svg,
+.inline-link svg,
+.button-text svg,
+.footer-email svg,
+.footer-aside a svg,
+.case-toc-prototype span,
+.next-project svg {
+  flex-shrink: 0;
+  display: inline-block;
+  transition: transform var(--motion-button) var(--motion-spring);
+}
+
+/* Case study feature parallax, comparisons, reading progress & next project band */
+.case-feature .product-screenshot {
+  transform: translate3d(0, var(--feature-y, 0px), 0) scale(var(--feature-scale, 1));
+  transform-origin: center;
+  transition: transform 280ms var(--motion-ease);
+}
+
+.case-comparison figure img {
+  transition: transform var(--motion-card) var(--motion-ease), border-color var(--motion-card) var(--motion-ease), box-shadow var(--motion-card) var(--motion-ease);
+}
+
+.case-toc-progress {
+  height: 3px;
+  background: var(--line);
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.case-toc-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #8aa995, var(--accent-hover));
+  transform: scaleX(var(--reading-progress, 0));
+  transform-origin: left;
+  transition: transform 80ms linear;
+}
+
+.case-toc a {
+  transition: color var(--motion-button) var(--motion-ease), background-color var(--motion-button) var(--motion-ease), border-color var(--motion-button) var(--motion-ease), transform var(--motion-button) var(--motion-spring);
+}
+
+.next-project > a {
+  position: relative;
+  transition: border-color var(--motion-card) var(--motion-ease), padding-left var(--motion-card) var(--motion-ease), color var(--motion-card) var(--motion-ease);
+}
+
+.next-project > a::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-card) var(--motion-ease);
+}
+
+.next-project strong {
+  display: inline-block;
+  transition: transform var(--motion-card) var(--motion-spring), color var(--motion-card) var(--motion-ease);
+}
+
+.footer-email {
+  position: relative;
+  text-decoration: none;
+  transition: color var(--motion-button) var(--motion-ease), transform var(--motion-button) var(--motion-spring);
+}
+
+.footer-email::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0.28);
+  transform-origin: left;
+  opacity: 0.65;
+  transition: transform var(--motion-button) var(--motion-ease), opacity var(--motion-button) var(--motion-ease);
+}
+
+/* Pointer-fine hover choreography */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .wordmark:hover .wordmark-monogram {
+    transform: translate3d(0, -2px, 0) scale(1.04);
+  }
+
+  .wordmark:hover .wordmark-monogram span {
+    transform: scale(1.35) translate3d(1px, -1px, 0);
+  }
+
+  .nav-links > a:hover {
+    color: var(--ink);
+    transform: translate3d(0, -2px, 0);
+  }
+
+  .nav-links > a:hover::after {
+    transform: scaleX(1);
+  }
+
+  /* Major buttons */
+  :is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try):hover:not(:disabled) {
+    transform: translate3d(var(--mag-x, 0px), calc(var(--mag-y, 0px) - 5px), 0) scale(1.045);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+  }
+
+  :is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try):hover:not(:disabled)::before {
+    border-radius: 0;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  :is(.button-primary, .work-card-case, .study-primary, .study-try):hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--portfolio-text);
+    color: var(--portfolio-on-accent);
+    box-shadow: 0 16px 36px rgba(181, 202, 188, 0.22), 0 8px 20px rgba(0, 0, 0, 0.42);
+  }
+
+  :is(.button-secondary, .study-secondary):hover:not(:disabled) {
+    background: var(--subtle);
+    border-color: var(--accent);
+    color: var(--portfolio-text);
+  }
+
+  :is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try):hover:not(:disabled) svg,
+  :is(.study-try, .button-primary, .button-secondary, .work-card-case):hover:not(:disabled) [aria-hidden="true"] {
+    transform: translate3d(10px, 0, 0);
+  }
+
+  :is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try):hover:not(:disabled) .btn-label > span {
+    transform: translate3d(2px, 0, 0);
+  }
+
+  /* Project index bar */
+  .refined-index-links a:hover {
+    color: var(--ink);
+    transform: translate3d(0, -2px, 0);
+  }
+
+  .refined-index-links a:hover::after {
+    transform: scaleX(1);
+  }
+
+  .refined-index-links a:hover .refined-index-arrow {
+    color: var(--accent);
+    transform: translate3d(5px, -4px, 0);
+  }
+
+  /* Project cards */
+  .work-card:hover {
+    border-top-color: rgba(181, 202, 188, 0.38);
+  }
+
+  .work-card:hover h3 a::after,
+  .work-card:focus-within h3 a::after {
+    transform: scaleX(1);
+  }
+
+  .work-card:hover h3 svg,
+  .work-card:focus-within h3 svg {
+    opacity: 1;
+    color: var(--accent);
+    transform: translate3d(6px, -4px, 0);
+  }
+
+  .work-card:hover .work-card-headline {
+    color: var(--ink);
+    transform: translate3d(6px, 0, 0);
+  }
+
+  .work-card:hover .work-card-visual figcaption {
+    color: var(--ink);
+  }
+
+  .work-card:hover .work-card-visual figcaption svg {
+    transform: translate3d(6px, -3px, 0);
+    color: var(--accent);
+  }
+
+  .work-card:hover .work-card-preview {
+    border-color: rgba(181, 202, 188, 0.48);
+    box-shadow: 0 28px 56px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(181, 202, 188, 0.16);
+    transform: perspective(1400px) translate3d(0, calc(var(--parallax-y, 0px) - 5px), 0) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg)) scale(1.016);
+  }
+
+  .work-card:hover .work-card-preview::after {
+    opacity: 1;
+  }
+
+  /* Editorial links */
+  .work-card-demo:hover svg,
+  .case-quick-demo:hover svg,
+  .inline-link:hover svg,
+  .button-text:hover svg,
+  .footer-aside a:hover svg {
+    transform: translate3d(8px, -4px, 0);
+  }
+
+  .back-link:hover svg {
+    transform: translate3d(-6px, 0, 0);
+  }
+
+  .case-toc a:hover {
+    transform: translate3d(4px, 0, 0);
+  }
+
+  .case-toc-prototype:hover {
+    border-color: var(--accent);
+    background: rgba(181, 202, 188, 0.1);
+  }
+
+  .case-toc-prototype:hover span {
+    transform: translate3d(5px, -3px, 0);
+  }
+
+  .case-comparison figure:hover img {
+    border-color: rgba(181, 202, 188, 0.42);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+    transform: translate3d(0, -4px, 0) scale(1.015);
+  }
+
+  /* Next project closing band */
+  .next-project > a:hover::before {
+    transform: scaleX(1);
+  }
+
+  .next-project > a:hover strong {
+    color: var(--accent);
+    transform: translate3d(14px, 0, 0);
+  }
+
+  .next-project > a:hover svg {
+    color: var(--accent);
+    transform: translate3d(14px, 0, 0) scale(1.12);
+  }
+
+  /* Footer */
+  .footer-email:hover {
+    color: var(--ink);
+    transform: translate3d(4px, -2px, 0);
+  }
+
+  .footer-email:hover::after {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+
+  .footer-email:hover svg {
+    transform: translate3d(10px, -6px, 0);
+  }
+
+  .footer-bottom a:hover {
+    color: var(--accent);
+    transform: translate3d(0, -3px, 0);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 821px) and (prefers-reduced-motion: no-preference) {
+  .work-card:hover .work-card-visual {
+    transform: none;
+  }
+}
+
+/* Crisp press detent */
+:is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try):active:not(:disabled) {
+  transform: translate3d(var(--mag-x, 0px), 1px, 0) scale(0.975);
+}
+
+/* Responsive progress bar position on mobile sticky TOC */
+@media (max-width: 820px) {
+  .case-toc-progress {
+    position: absolute;
+    top: -2px;
+    left: 0;
+    right: 0;
+    height: 3px;
+  }
+}
+
+@media (max-width: 360px) {
+  .refined-hero-actions .hero-button {
+    padding-inline: 16px;
+  }
+}
+
+/* Reduced motion: disable every nonessential animation, lift, tilt & parallax */
+@media (prefers-reduced-motion: reduce) {
+  .page-transition {
+    animation: none;
+  }
+
+  :is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try)::before,
+  .nav-links > a::after,
+  .refined-index-links a::after,
+  .work-card-heading h3 a::after,
+  .next-project > a::before {
+    display: none;
+  }
+
+  :is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try),
+  :is(.button-primary, .button-secondary, .work-card-case, .study-primary, .study-secondary, .study-try):active:not(:disabled),
+  .work-card-visual,
+  .work-card-preview,
+  .work-card-preview::after,
+  .work-card-preview img,
+  .work-card-headline,
+  .work-card h3 svg,
+  .hero-backdrop,
+  .hero-content,
+  .case-feature .product-screenshot,
+  .case-comparison figure img {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .work-card-preview::after {
+    display: none;
+  }
+
+  .hero-content {
+    opacity: 1 !important;
+  }
+
+  .work-card h3 svg {
+    opacity: 1;
+  }
+}

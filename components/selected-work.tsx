@@ -67,7 +67,7 @@ export function SelectedWork() {
               >
                 <header className="work-card-heading">
                   {featured && <p className="work-card-featured-label">Featured project</p>}
-                  <h3 id={`title-${project.slug}`}>{project.name}</h3>
+                  <h3 id={`title-${project.slug}`}><Link href={`/projects/${project.slug}`}>{project.name}<ArrowUpRight size={24}/></Link></h3>
                   <p className="work-card-headline">{project.headline}</p>
                 </header>
                 <div className="work-card-copy">
@@ -83,7 +83,7 @@ export function SelectedWork() {
                   </div>
                   <div className="work-card-actions">
                     <Link className="work-card-case" href={`/projects/${project.slug}`} aria-label={`View case study: ${project.name}`}>
-                      View case study <ArrowUpRight size={17} />
+                      <span className="btn-label"><span>View case study</span></span> <ArrowUpRight size={17} />
                     </Link>
                     <Link className="work-card-demo" href={`/lab/${project.slug}`} aria-label={`Try app: ${project.name}`}>
                       Try app <ArrowUpRight size={17} />

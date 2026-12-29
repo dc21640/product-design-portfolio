@@ -1,3 +1,4 @@
+import { ArrowRight, ArrowUpRight } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { AboutPreview } from "@/components/about-preview";
@@ -17,8 +18,8 @@ export default function Home() {
           <h1 id="home-title">Complex workflows.<br/>Clear experiences.</h1>
           <p className="refined-hero-description">I’m Daven, an Industrial Engineering student at Virginia Tech with a Computer Science minor. I design and build interactive products that make complex tasks feel clear.</p>
           <div className="refined-hero-actions">
-            <Link className="button-primary hero-button" href="#work">View work</Link>
-            <a className="button-secondary hero-button" href={site.resumeUrl} target="_blank" rel="noopener noreferrer">Open resume<span className="sr-only"> (PDF, opens in a new tab)</span></a>
+            <Link className="button-primary hero-button" href="#work"><span className="btn-label"><span>View work</span></span> <ArrowRight size={18}/></Link>
+            <a className="button-secondary hero-button" href={site.resumeUrl} target="_blank" rel="noopener noreferrer"><span className="btn-label"><span>Open resume</span></span> <ArrowUpRight size={18}/><span className="sr-only"> (PDF, opens in a new tab)</span></a>
           </div>
           <div className="hero-footnote">
             <p className="refined-availability"><span className="refined-availability-dot" aria-hidden="true"/> Open to Summer 2027 internships.</p>

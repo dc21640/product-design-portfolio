@@ -22,18 +22,18 @@
 .work-card-decision p {font-size:var(--text-small);line-height:1.6;color:var(--secondary);margin:0;}
 .work-card-actions {display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-4);}
 .work-card-actions a {display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:44px;font-size:var(--text-small);font-weight:500;line-height:1.5;}
-.work-card-case {background:var(--accent);color:var(--portfolio-on-accent);padding:10px 20px;border:1px solid var(--accent);border-radius:var(--radius-button);transition:background var(--duration-fast) var(--ease-out);}
+.work-card-case {background:var(--accent);color:var(--portfolio-on-accent);padding:10px 20px;border:1px solid var(--accent);border-radius:var(--radius-button);}
 .work-card-case:hover {background:var(--accent-hover);}
 .work-card-demo {padding:10px 0;text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--line);}
 .work-card-demo:hover {color:var(--accent);text-decoration-color:currentColor;}
 .work-card-visual {grid-column:1;grid-row:2;min-width:0;background:transparent;align-self:start;border-radius:var(--radius-media);}
 .work-card-visual figure {margin:0;padding:0;}
-.work-card-preview {border:1px solid var(--line);background:var(--surface);border-radius:var(--radius-small);overflow:hidden;transition:box-shadow .18s ease,transform .18s ease;}
-.work-card-preview img {display:block;width:100%;height:auto;object-fit:contain;}
+.work-card-preview {position:relative;border:1px solid var(--line);background:var(--surface);border-radius:var(--radius-small);overflow:hidden;transform-style:preserve-3d;will-change:transform;}
+.work-card-preview img {display:block;width:100%;height:auto;object-fit:contain;transform-origin:center;}
 .work-card-visual figcaption {display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-top:var(--space-2);font-size:var(--text-small);line-height:1.5;color:var(--secondary);}
 .work-card-visual figcaption svg {flex-shrink:0;}
 .selected-work-note {font-size:var(--text-small);line-height:1.65;color:var(--secondary);max-width:76ch;margin:var(--space-5) 0 0;}
-@media(hover:hover) and (pointer:fine){.work-card-visual:hover .work-card-preview{transform:translateY(-2px);box-shadow:0 6px 18px #20242009;}}
+
 @media(max-width:1024px){.work-card{column-gap:var(--space-4);}.work-card-facts>div{grid-template-columns:1fr;gap:0;}}
 @media(max-width:820px){.work-card{grid-template-columns:1fr;row-gap:var(--space-3);}.work-card-copy{grid-column:1;grid-row:3;}.work-card-visual{grid-row:2;}.work-card-facts>div{grid-template-columns:58px minmax(0,1fr);gap:var(--space-1);}.section-intro{align-items:flex-start;flex-direction:column;gap:var(--space-1);}.work-card-visual figure{padding:0;}}
 @media(prefers-reduced-motion:reduce){.work-card-preview,.work-card-actions a{transition:none;}.work-card-visual:hover .work-card-preview{transform:none;}}

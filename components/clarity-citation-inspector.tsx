@@ -28,7 +28,7 @@ export function CitationInspector({focusRequest,id,evidence,source,fictional,que
  },[focusRequest]);
  // This is an inline region, not a modal: readers can still reach the response.
  return <aside id={id} ref={panelRef} tabIndex={-1} className="cp-citation-inspector" aria-labelledby={`${id}-title`}>
-  <header className="cp-inspector-heading"><p className="cp-eyebrow">INSPECT EVIDENCE</p><button type="button" onClick={onClose}>Return to citation <span aria-hidden="true">↩</span></button></header>
+  <header className="cp-inspector-heading"><p className="cp-eyebrow">Inspect evidence</p><button type="button" onClick={onClose}>Return to citation <span aria-hidden="true">↩</span></button></header>
   <h3 id={`${id}-title`}>{source?.title??evidence.title}</h3>
   <p className="cp-inspector-source">Source [{evidence.sourceId}] · {fictional?'Fictional sample document — not actual research.':source?'Your document':'Saved source excerpt'}</p>
   <div className="cp-inspector-context"><strong>Question you’re checking</strong><p>{question}</p><p>{mode==='evidence'?'Evidence search only — no AI model was used for this response.':'AI-generated synthesis. Check its claims against the source text.'}</p></div>

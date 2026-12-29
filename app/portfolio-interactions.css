@@ -20,14 +20,14 @@ html {scroll-padding-top:96px;}
 .nav-links>a:active {opacity:.75;}
 .menu-toggle {display:none;}
 /* Shared action hierarchy for every portfolio page. */
-.button-primary,.button-secondary {display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:48px;padding:12px 24px;border:1px solid transparent;border-radius:var(--radius-button);font-size:var(--text-small);font-weight:500;line-height:1.5;transition:background var(--duration-fast) var(--ease-out),border-color var(--duration-fast) var(--ease-out),transform var(--duration-fast) var(--ease-out);}
+.button-primary,.button-secondary {display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:48px;padding:12px 24px;border:1px solid transparent;border-radius:var(--radius-button);font-size:var(--text-small);font-weight:500;line-height:1.5;}
 .button-primary {color:var(--portfolio-on-accent);background:var(--accent);border-color:var(--accent);}
 .button-primary:hover {background:var(--accent-hover);border-color:var(--accent-hover);}
 .button-secondary {color:var(--ink);background:var(--surface);border-color:#686b70;}
 .button-secondary:hover {background:var(--subtle);border-color:var(--secondary);}
 .button-primary:active,.button-secondary:active {transform:translateY(1px);}
 .button-text,.inline-link,.back-link {display:inline-flex;align-items:center;gap:var(--space-1);min-height:44px;font-size:var(--text-small);font-weight:500;}
-.inline-link,.button-text {text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--line);transition:color var(--duration-fast) var(--ease-out),text-decoration-color var(--duration-fast) var(--ease-out);}
+.inline-link,.button-text {text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--line);}
 .inline-link:hover,.button-text:hover,.back-link:hover {color:var(--accent);text-decoration-color:currentColor;}
 .about-page {padding-block:var(--space-5) var(--space-8);}
 .about-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:var(--space-7);margin-top:var(--space-5);}

@@ -8,6 +8,7 @@ type Section = { id: string; label: string };
 export function CaseNavigation({ sections, slug }: { sections: Section[]; slug: string }) {
   const [active, setActive] = useState(sections[0].id);
   const mobile = useRef<HTMLDetailsElement>(null);
+  const progress = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const targets = sections.map(({ id }) => document.getElementById(id));
@@ -19,6 +20,15 @@ export function CaseNavigation({ sections, slug }: { sections: Section[]; slug: 
         if (target && target.getBoundingClientRect().top <= 180) current = target.id;
       }
       setActive(current);
+      const article = document.querySelector(".case-article");
+      if (article && progress.current) {
+        const rect = article.getBoundingClientRect();
+        const start = rect.top + window.scrollY - 140;
+        const end = rect.bottom + window.scrollY - window.innerHeight + 64;
+        const ratio = Math.max(0,Math.min(1,(window.scrollY-start)/Math.max(1,end-start)));
+        progress.current.style.setProperty("--reading-progress",String(ratio));
+        progress.current.setAttribute("aria-valuenow",String(Math.round(ratio*100)));
+      }
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
     update();
@@ -41,6 +51,7 @@ export function CaseNavigation({ sections, slug }: { sections: Section[]; slug: 
   ));
 
   return <nav className="case-toc" aria-label="Case study sections">
+    <div ref={progress} className="case-toc-progress" role="progressbar" aria-label="Case study reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}><span/></div>
     <div className="case-toc-desktop"><p className="kicker">In this case study</p>{links}</div>
     <details className="case-toc-mobile" ref={mobile} onKeyDown={event => {
       if (event.key === "Escape" && mobile.current?.open) {

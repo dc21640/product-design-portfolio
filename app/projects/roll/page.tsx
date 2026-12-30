@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "@/components/icons";
 import { DesignDecisions } from "@/components/design-decisions";
+import { FeatureChapters } from "@/components/feature-chapters";
 import { RollCaseShowcase } from "@/components/roll-case-showcase";
 
 export const metadata: Metadata = {
@@ -91,6 +92,8 @@ export default function RollProjectPage() {
           </Link>
         </div>
       </div>
+
+      <FeatureChapters slug="roll" />
 
       <DesignDecisions slug="roll" />
 

@@ -16,7 +16,7 @@
 .hero-image-credit {display:inline-flex;align-items:center;min-height:44px;max-width:35ch;font-size:12px;line-height:1.5;color:var(--body);text-underline-offset:4px;}
 .hero-image-credit:hover {text-decoration:underline;color:var(--ink);}
 .refined-project-index {padding-block:12px;border-bottom:1px solid var(--line);}
-.refined-index-links {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;}
+.refined-index-links {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px;}
 .refined-index-links a {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:14px;line-height:1.5;color:var(--secondary);}
 .refined-index-links a:hover {color:var(--ink);}
 .refined-index-arrow {font-size:16px;}

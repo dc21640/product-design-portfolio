@@ -9,6 +9,7 @@ import { CaseHeroPhone } from "@/components/case-hero-phone";
 import { CaseNavigation } from "@/components/case-navigation";
 import { RedesignStory } from "@/components/redesign-story";
 import { DesignDecisions } from "@/components/design-decisions";
+import { FeatureChapters } from "@/components/feature-chapters";
 import { getProject, projects, type Project } from "@/lib/site";
 import { appGuides } from "@/components/app-guide";
 
@@ -91,6 +92,8 @@ export default async function ProjectPage({ params }: Props) {
         </Link>
       </div>
     </div>
+
+    <FeatureChapters slug={project.slug}/>
 
     <DesignDecisions slug={project.slug}/>
 

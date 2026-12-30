@@ -15,28 +15,34 @@ export function RollHomeSpotlight() {
       copy={
         <ProjectShowcaseCopy
           id="roll-spotlight-title"
-          kicker="Fifth project · Mobile product concept"
+          kicker="Fifth project · Mobile concept & local demo"
           title="ROLL."
-          titleHref="/mobile/roll"
+          titleHref="/projects/roll"
           tagline="Every perspective. One shared memory."
           summary="A private, photo-first mobile concept where friends combine every frame from a weekend trip, concert, or night out into one collaborative album — with optional delayed group reveals and calm editorial recaps."
-          status="High-fidelity mobile concept · Interactive walkthrough only"
+          status="Browser-local interactive demo · Mobile concept presentation"
           dotColor="#e9a16b"
-          note="Editable React/CSS concept screens using bundled editorial photography. No live accounts, syncing, or backend storage."
+          note="Create albums, import photos, switch Demo Friends, trigger Reveal, and export recaps locally. No live accounts or cloud sync."
           actions={[
             {
-              label: 'View Concept',
-              href: '/mobile/roll',
+              label: 'View Case Study',
+              href: '/projects/roll',
               variant: 'primary',
               icon: 'right',
+              ariaLabel: 'View case study: ROLL',
             },
             {
-              label: 'All mobile concepts',
-              href: '/mobile',
+              label: 'Try Demo',
+              href: '/lab/roll',
               variant: 'secondary',
               icon: 'up-right',
+              ariaLabel: 'Open ROLL interactive demo',
             },
           ]}
+          secondaryLink={{
+            label: 'Explore mobile concept',
+            href: '/mobile/roll',
+          }}
         />
       }
       media={

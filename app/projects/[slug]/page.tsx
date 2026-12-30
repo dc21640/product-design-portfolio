@@ -8,6 +8,7 @@ import { ProjectPreview } from "@/components/project-preview";
 import { CaseHeroPhone } from "@/components/case-hero-phone";
 import { CaseNavigation } from "@/components/case-navigation";
 import { RedesignStory } from "@/components/redesign-story";
+import { DesignDecisions } from "@/components/design-decisions";
 import { getProject, projects, type Project } from "@/lib/site";
 import { appGuides } from "@/components/app-guide";
 
@@ -31,6 +32,10 @@ export default async function ProjectPage({ params }: Props) {
   const project = getProject(slug);
   if (!project) notFound();
   const other = projects[(projects.findIndex(p => p.slug === project.slug) + 1) % projects.length];
+  const nextProject =
+    project.slug === "exposure"
+      ? { href: "/projects/roll", category: "Fifth project · Mobile concept & local demo", title: "ROLL." }
+      : { href: `/projects/${other.slug}`, category: other.category, title: other.title };
 
   return <main id="main" tabIndex={-1} className={`case-page project-theme-${project.slug}`}>
     <div className="shell case-intro case-hero-cinematic">
@@ -87,12 +92,14 @@ export default async function ProjectPage({ params }: Props) {
       </div>
     </div>
 
+    <DesignDecisions slug={project.slug}/>
+
     <div className="shell case-article-layout"><CaseNavigation slug={project.slug} sections={[
       {id:"challenge",label:"The problem"},{id:"redesign",label:"Final interface & flow"},{id:"decisions",label:"Design decisions"},{id:"iteration",label:"Before & after"},{id:"validation",label:"Testing & learning"}
     ]}/><div className="case-article">
       <section tabIndex={-1} className="case-section" id="challenge"><p className="kicker">The problem</p><h2>{project.question}</h2><p>{project.approach}</p><p>My role spans product framing, interface design, and implementation. This independent project explores a design hypothesis; no user interviews or measured usability outcomes are claimed.</p></section>
       <RedesignStory slug={project.slug}/>
     </div></div>
-    <div className="shell next-project"><p className="kicker">Next project</p><Link href={`/projects/${other.slug}`}><span><small>{other.category}</small><strong>{other.title}</strong></span><ArrowRight size={26}/></Link></div>
+    <div className="shell next-project"><p className="kicker">Next project</p><Link href={nextProject.href}><span><small>{nextProject.category}</small><strong>{nextProject.title}</strong></span><ArrowRight size={26}/></Link></div>
   </main>;
 }

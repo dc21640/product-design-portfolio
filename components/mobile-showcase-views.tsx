@@ -151,10 +151,13 @@ export function RollConceptView() {
               <a className="mc-btn-primary" href="#walkthrough">
                 Explore prototype ↓
               </a>
-              <PresentationModeButton deckTitle="ROLL — Mobile Product Concept" slides={rollSlides} />
-              <Link className="mc-btn-secondary" href="/mobile">
-                All mobile concepts ↗
+              <Link className="mc-btn-secondary" href="/lab/roll">
+                Try local demo ↗
               </Link>
+              <Link className="mc-btn-secondary" href="/projects/roll">
+                Case study ↗
+              </Link>
+              <PresentationModeButton deckTitle="ROLL — Mobile Product Concept" slides={rollSlides} />
             </div>
             <p className="mc-concept-banner">
               Visual product concept — interactive screen prototype only. No live accounts, multiuser syncing, or

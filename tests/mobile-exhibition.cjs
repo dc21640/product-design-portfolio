@@ -39,7 +39,7 @@ async function run() {
     // 1. Homepage -> Mobile Exhibition Hub
     await page.goto(`${BASE}/`);
     await page.locator('#project-roll').waitFor();
-    await page.getByRole('link', { name: 'All mobile concepts' }).click();
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Mobile' }).click();
     await page.locator('.mc-page').waitFor();
     await expect(page.getByRole('heading', { name: 'Designed for the way we move.' })).toBeVisible();
     await page.waitForTimeout(250);

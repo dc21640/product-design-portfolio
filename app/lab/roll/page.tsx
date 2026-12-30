@@ -1,31 +1,19 @@
 import "@/app/roll.css";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { RollApp } from "@/components/roll-app";
+import { DemoLauncher } from "@/components/demo-launcher";
 
 export const metadata: Metadata = {
-  title: "ROLL — Local interactive draft",
+  title: "ROLL — Interactive mobile demo",
   description:
-    "In-progress browser-local interactive ROLL draft preserved on this branch.",
+    "Create private local albums, import JPEG/PNG/WebP photos, switch demo contributors, trigger a delayed Reveal, and export an editorial recap PNG.",
 };
 
 export default function Page() {
   return (
     <main id="main" tabIndex={-1} className="product-page roll-page">
-      <h1 className="sr-only">ROLL shared-album local demo draft</h1>
-      <nav className="product-backbar" aria-label="Portfolio navigation">
-        <div className="product-backbar-top">
-          <div className="product-backbar-context">
-            <strong>ROLL.</strong>
-            <span className="product-guide-headline">Browser-local interactive draft</span>
-            <p>Unlinked in-progress demo preserved safely on this branch.</p>
-          </div>
-          <div className="product-backbar-links">
-            <Link href="/#work">← Portfolio</Link>
-            <Link href="/mobile/roll">Mobile concept</Link>
-          </div>
-        </div>
-      </nav>
+      <h1 className="sr-only">ROLL shared-album interactive demo</h1>
+      <DemoLauncher slug="roll" />
       <div id="app-workspace" tabIndex={-1}>
         <RollApp />
       </div>

@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { projects, type Project } from "@/lib/site";
+import { DemoLauncher } from "@/components/demo-launcher";
+import type { Project } from "@/lib/site";
 
 type GuideConfig = {
   headline: string;
@@ -41,43 +41,5 @@ export const appGuides: Record<Project["slug"], GuideConfig> = {
 };
 
 export function AppGuide({ slug }: { slug: Project["slug"] }) {
-  const project = projects.find((p) => p.slug === slug)!;
-  const guide = appGuides[slug];
-  return (
-    <nav className="product-backbar" aria-label="Portfolio navigation">
-      <div className="product-backbar-top">
-        <div className="product-backbar-context">
-          <strong>{project.title}</strong>
-          <span className="product-guide-headline">{guide.headline}</span>
-          <p>{guide.summary}</p>
-        </div>
-        <div className="product-backbar-links">
-          <Link href="/#work">← Portfolio</Link>
-          <Link href={`/projects/${slug}`}>Case study</Link>
-          <a href="#app-workspace">
-            Open workspace<span aria-hidden="true"> ↓</span>
-          </a>
-        </div>
-      </div>
-      <div className="product-guide-row">
-        <ol className="product-guide-steps" aria-label={`${project.title} workflow`}>
-          {guide.steps.map((step, index) => (
-            <li key={step}>
-              <span>{step}</span>
-              {index < guide.steps.length - 1 && <i aria-hidden="true">→</i>}
-            </li>
-          ))}
-        </ol>
-        <details className="product-guide-disclosure">
-          <summary>Quick guide</summary>
-          <div className="product-guide-panel">
-            <p>
-              <strong>Start here:</strong> {guide.tryFirst}
-            </p>
-            <p className="product-guide-note">{guide.dataNote}</p>
-          </div>
-        </details>
-      </div>
-    </nav>
-  );
+  return <DemoLauncher slug={slug} />;
 }

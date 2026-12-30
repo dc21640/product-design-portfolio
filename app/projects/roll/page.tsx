@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "@/components/icons";
 import { DesignDecisions } from "@/components/design-decisions";
 import { FeatureChapters } from "@/components/feature-chapters";
+import { CaseAppHandoff } from "@/components/case-app-handoff";
 import { RollCaseShowcase } from "@/components/roll-case-showcase";
 
 export const metadata: Metadata = {
@@ -37,18 +38,15 @@ export default function RollProjectPage() {
               Mobile concept · Browser-local interactive demo (not multiuser cloud sync)
             </p>
             <div className="case-hero-actions">
-              <Link className="button-primary hero-button" href="/lab/roll">
+              <a className="button-secondary hero-button" href="#feature-chapters">
                 <span className="btn-label">
-                  <span>Try Interactive Demo</span>
-                </span>{" "}
-                <ArrowUpRight size={17} />
-              </Link>
-              <Link className="button-secondary hero-button" href="/mobile/roll">
-                <span className="btn-label">
-                  <span>Mobile concept</span>
+                  <span>Explore the Story</span>
                 </span>{" "}
                 <ArrowRight size={17} />
-              </Link>
+              </a>
+              <a className="ps-sub-link" href="#experience-the-app" style={{ marginLeft: 4 }}>
+                Jump to Live Demo ↓
+              </a>
             </div>
           </div>
         </div>
@@ -116,8 +114,10 @@ export default function RollProjectPage() {
         </p>
       </div>
 
+      <CaseAppHandoff slug="roll" />
+
       <div className="shell next-project">
-        <p className="kicker">Next project</p>
+        <p className="kicker">Explore next project</p>
         <Link href="/projects/clarity-ai">
           <span>
             <small>AI tools · Web experience</small>

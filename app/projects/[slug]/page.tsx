@@ -10,6 +10,7 @@ import { CaseNavigation } from "@/components/case-navigation";
 import { RedesignStory } from "@/components/redesign-story";
 import { DesignDecisions } from "@/components/design-decisions";
 import { FeatureChapters } from "@/components/feature-chapters";
+import { CaseAppHandoff } from "@/components/case-app-handoff";
 import { getProject, projects, type Project } from "@/lib/site";
 import { appGuides } from "@/components/app-guide";
 
@@ -54,12 +55,12 @@ export default async function ProjectPage({ params }: Props) {
             Working web app · Proposed mobile exploration
           </p>
           <div className="case-hero-actions">
-            <Link className="button-primary hero-button" href={`/lab/${project.slug}`}>
-              <span className="btn-label"><span>Try App</span></span> <ArrowUpRight size={17}/>
-            </Link>
-            <Link className="button-secondary hero-button" href={`/mobile/${project.slug}`}>
-              <span className="btn-label"><span>Mobile concept</span></span> <ArrowRight size={17}/>
-            </Link>
+            <a className="button-secondary hero-button" href="#feature-chapters">
+              <span className="btn-label"><span>Explore the Story</span></span> <ArrowRight size={17}/>
+            </a>
+            <a className="ps-sub-link" href="#experience-the-app" style={{ marginLeft: 4 }}>
+              Jump to Live Demo ↓
+            </a>
           </div>
         </div>
       </div>
@@ -103,6 +104,7 @@ export default async function ProjectPage({ params }: Props) {
       <section tabIndex={-1} className="case-section" id="challenge"><p className="kicker">The problem</p><h2>{project.question}</h2><p>{project.approach}</p><p>My role spans product framing, interface design, and implementation. This independent project explores a design hypothesis; no user interviews or measured usability outcomes are claimed.</p></section>
       <RedesignStory slug={project.slug}/>
     </div></div>
-    <div className="shell next-project"><p className="kicker">Next project</p><Link href={nextProject.href}><span><small>{nextProject.category}</small><strong>{nextProject.title}</strong></span><ArrowRight size={26}/></Link></div>
+    <CaseAppHandoff slug={project.slug}/>
+    <div className="shell next-project"><p className="kicker">Explore next project</p><Link href={nextProject.href}><span><small>{nextProject.category}</small><strong>{nextProject.title}</strong></span><ArrowRight size={26}/></Link></div>
   </main>;
 }

@@ -325,8 +325,8 @@ export function PortfolioMotion() {
             const rect = el.getBoundingClientRect();
             const relX = (event.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
             const relY = (event.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-            el.style.setProperty("--mag-x", `${(relX * 12).toFixed(2)}px`);
-            el.style.setProperty("--mag-y", `${(relY * 8).toFixed(2)}px`);
+            el.style.setProperty("--mag-x", `${(relX * 5).toFixed(2)}px`);
+            el.style.setProperty("--mag-y", `${(relY * 4).toFixed(2)}px`);
           };
           const onLeave = () => {
             el.style.removeProperty("--mag-x");

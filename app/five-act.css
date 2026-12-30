@@ -90,6 +90,14 @@
   height: auto;
 }
 
+/* Keep ROLL's dusk flower shop doorway centered above the fold instead of the balcony wall */
+.fa-hero-stage--roll img {
+  aspect-ratio: 16 / 9;
+  max-height: 540px;
+  object-fit: cover;
+  object-position: 50% 72%;
+}
+
 .fa-hero-caption {
   display: flex;
   align-items: center;
@@ -496,6 +504,15 @@
 
 .fa-gallery-tile.is-picked {
   border-color: var(--fa-accent, #b5cabc);
+}
+
+.fa-gallery-tile.is-contain {
+  aspect-ratio: 4 / 3;
+  background: #141518;
+}
+
+.fa-gallery-tile.is-contain img {
+  object-fit: contain;
 }
 
 .fa-gallery-label {

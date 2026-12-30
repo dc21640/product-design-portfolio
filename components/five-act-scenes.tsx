@@ -284,7 +284,7 @@ export function MuseScenes({ index }: { index: SceneId }) {
           <button
             key={item.src}
             type="button"
-            className={`fa-gallery-tile ${selected === i ? 'is-picked' : ''}`}
+            className={`fa-gallery-tile is-contain ${selected === i ? 'is-picked' : ''}`}
             onClick={() => setSelected(i)}
             aria-pressed={selected === i}
           >
@@ -418,7 +418,11 @@ export function RollScenes({ index }: { index: SceneId }) {
   if (index === 0) {
     return (
       <div className="fa-large-img-wrap">
-        <img src="/editorial/street-5.jpg" alt="Blacksburg Autumn shared weekend album cover." />
+        <img
+          src="/editorial/street-5.jpg"
+          alt="Blacksburg Autumn shared weekend album cover."
+          style={{ aspectRatio: '16 / 9', maxHeight: 540, objectFit: 'cover', objectPosition: '50% 72%' }}
+        />
       </div>
     );
   }

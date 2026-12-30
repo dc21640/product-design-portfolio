@@ -32,7 +32,7 @@ export function FiveActCaseStudy({ slug }: { slug: DemoSlug }) {
           <p className="fa-reveal-lead">{data.lead}</p>
         </div>
 
-        <div className="fa-hero-stage">
+        <div className={`fa-hero-stage ${slug === 'roll' ? 'fa-hero-stage--roll' : ''}`}>
           <img
             src={data.heroImage.src}
             width={data.heroImage.width}

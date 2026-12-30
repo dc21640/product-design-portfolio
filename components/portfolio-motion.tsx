@@ -14,6 +14,13 @@ const HERO_SELECTORS = [
 const REVEAL_SELECTORS = [
   ".refined-project-index",
   ".section-intro > *",
+  ".ps-collection-bar > *",
+  ".ps-copy > *",
+  ".ps-media",
+  ".dd-head > *",
+  ".fc-head > *",
+  ".case-hero-cinematic-grid > div",
+  ".case-media-pair",
   ".work-card-heading > *",
   ".work-card-visual figure",
   ".work-card-copy > *",
@@ -81,6 +88,10 @@ export function PortfolioMotion() {
       document.querySelectorAll<HTMLElement>(".case-feature .product-screenshot").forEach((el) => {
         el.style.removeProperty("--feature-y");
         el.style.removeProperty("--feature-scale");
+      });
+      document.querySelectorAll<HTMLElement>(".ps-stage").forEach((el) => {
+        el.style.removeProperty("--ps-front-y");
+        el.style.removeProperty("--ps-back-y");
       });
     };
 
@@ -233,6 +244,9 @@ export function PortfolioMotion() {
       const featureFrames = Array.from(
         document.querySelectorAll<HTMLElement>(".case-feature .product-screenshot")
       );
+      const psStages = Array.from(
+        document.querySelectorAll<HTMLElement>(".ps-stage")
+      );
 
       const updateScroll = () => {
         rafId = 0;
@@ -274,6 +288,16 @@ export function PortfolioMotion() {
           const offset = (progress - 0.35) * featureAmp;
           frame.style.setProperty("--feature-y", `${offset.toFixed(2)}px`);
           frame.style.setProperty("--feature-scale", (1 + progress * 0.025).toFixed(4));
+        });
+
+        // Level 1 cinematic phone depth separation on unified showcases
+        const psAmp = compactNow ? 6 : 22;
+        psStages.forEach((stage) => {
+          const rect = stage.getBoundingClientRect();
+          if (rect.bottom < -180 || rect.top > vh + 180) return;
+          const progress = Math.max(-1, Math.min(1, (rect.top + rect.height * 0.5 - vh * 0.5) / vh));
+          stage.style.setProperty("--ps-front-y", `${(progress * -psAmp).toFixed(2)}px`);
+          stage.style.setProperty("--ps-back-y", `${(progress * psAmp * 0.85).toFixed(2)}px`);
         });
       };
 

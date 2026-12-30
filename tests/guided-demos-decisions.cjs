@@ -67,7 +67,7 @@ async function run() {
       await page.goto(`${BASE}/projects/${slug}`, { waitUntil: 'networkidle' });
       const section = page.locator('#behind-the-interface');
       await section.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(950);
       await expect(section).toBeVisible();
       await axeCheck(page, '#behind-the-interface', `/projects/${slug} design decisions`);
       await section.screenshot({ path: path.join(OUT, `decisions-${slug}-1440.png`) });

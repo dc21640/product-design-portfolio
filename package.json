@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test:gtfs": "node tests/gtfs-fixture.cjs",
+    "test:gtfs": "node tests/gtfs-fixture.cjs && node tests/gtfs-rt-fallback.cjs",
     "test:creative": "node tests/creative-checks.cjs",
     "test:design": "node tests/design-qa.cjs",
     "test:case-study": "node tests/case-study-quality.cjs",

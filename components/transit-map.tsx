@@ -153,7 +153,8 @@ export function TransitMap() {
   const stopsRef = useRef<MapStop[]>([]);
   const [sample, setSample] = useState(false);
   const [expanded, setExpanded] = useState(true);
-  const [panelTab, setPanelTab] = useState<'plan' | 'saved'>('plan');
+  const [panelTab, setPanelTab] = useState<'plan' | 'saved' | 'text'>('plan');
+  const [textFilter, setTextFilter] = useState('');
   const [savedTrips, setSavedTrips] = useState<SavedTrip[]>([]);
   const [shareNotice, setShareNotice] = useState('');
   const [isOffline, setIsOffline] = useState(false);
@@ -877,9 +878,128 @@ export function TransitMap() {
               >
                 Saved ({savedTrips.length})
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={panelTab === 'text'}
+                onClick={() => setPanelTab('text')}
+              >
+                Text view
+              </button>
             </div>
 
-            {panelTab === 'saved' ? (
+            {panelTab === 'text' ? (
+              <div className="tf-text-view" aria-label="Text alternative to the transit map">
+                <h2>Text directory &amp; directions</h2>
+                <p className="tf-saved-lead">
+                  Full keyboard and screen-reader alternative to the visual map ({routes.length} routes, {stops.length}{' '}
+                  stops).
+                </p>
+
+                {chosen && (
+                  <section aria-label="Selected trip table" className="tf-text-section">
+                    <h3>Selected trip legs</h3>
+                    <table className="tf-a11y-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Route</th>
+                          <th scope="col">Board</th>
+                          <th scope="col">Alight</th>
+                          <th scope="col">Type</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chosen.legs.map((leg, idx) => (
+                          <tr key={idx}>
+                            <td>{leg.shortName || leg.routeName}</td>
+                            <td>
+                              {leg.fromName} ({leg.departure})
+                            </td>
+                            <td>
+                              {leg.toName} ({leg.arrival})
+                            </td>
+                            <td>{liveStatus?.source === 'live' ? 'Live' : 'Scheduled'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </section>
+                )}
+
+                <section aria-label="Published routes" className="tf-text-section">
+                  <h3>Routes ({routes.length})</h3>
+                  <table className="tf-a11y-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Stops</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {routes.map((r) => (
+                        <tr key={r.id}>
+                          <td>{r.shortName}</td>
+                          <td>{r.name}</td>
+                          <td>{r.stopIds.length}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+
+                <section aria-label="Stop directory" className="tf-text-section">
+                  <h3>Stops</h3>
+                  <label htmlFor="tf-text-stop-filter" className="sr-only">
+                    Filter stops in text view
+                  </label>
+                  <input
+                    id="tf-text-stop-filter"
+                    type="search"
+                    value={textFilter}
+                    onChange={(e) => setTextFilter(e.target.value)}
+                    placeholder="Filter stop name or ID"
+                    className="tf-text-filter"
+                  />
+                  <ul className="tf-text-stop-list">
+                    {stops
+                      .filter((s) => {
+                        const q = textFilter.trim().toLowerCase();
+                        return !q || s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q);
+                      })
+                      .slice(0, 24)
+                      .map((s) => (
+                        <li key={s.id}>
+                          <div>
+                            <strong>{s.name}</strong>
+                            <small>ID {s.id}</small>
+                          </div>
+                          <div className="tf-text-stop-btns">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                chooseStop(s.id, 'from');
+                                setPanelTab('plan');
+                              }}
+                            >
+                              Start
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                chooseStop(s.id, 'to');
+                                setPanelTab('plan');
+                              }}
+                            >
+                              End
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                  </ul>
+                </section>
+              </div>
+            ) : panelTab === 'saved' ? (
               <div className="tf-saved-panel">
                 <h2>Saved trips</h2>
                 <p className="tf-saved-lead">

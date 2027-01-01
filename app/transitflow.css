@@ -1027,3 +1027,88 @@
   border: 1px solid var(--tf-line);
   color: var(--tf-body);
 }
+
+.tf-text-view {
+  display: grid;
+  gap: 14px;
+}
+
+.tf-text-section h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--tf-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.tf-a11y-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tf-a11y-table th,
+.tf-a11y-table td {
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--tf-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tf-a11y-table th {
+  color: var(--tf-muted);
+  font-weight: 600;
+}
+
+.tf-text-filter {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--tf-line-strong);
+  background: var(--tf-bg);
+  color: var(--tf-text);
+  margin-bottom: 8px;
+}
+
+.tf-text-stop-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.tf-text-stop-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--tf-bg);
+  border: 1px solid var(--tf-line);
+}
+
+.tf-text-stop-list strong {
+  display: block;
+  font-size: 12.5px;
+}
+
+.tf-text-stop-list small {
+  color: var(--tf-muted);
+  font-size: 11px;
+}
+
+.tf-text-stop-btns {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tf-text-stop-btns button {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+}

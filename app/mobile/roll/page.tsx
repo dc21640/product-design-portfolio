@@ -1,6 +1,6 @@
 import '@/app/mobile-concepts.css';
 import type { Metadata } from 'next';
-import { RollConceptView } from '@/components/mobile-showcase-views';
+import { RollMobileLaunch } from '@/components/roll-mobile-launch';
 
 export const metadata: Metadata = {
   title: 'ROLL — Mobile Product Concept',
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function RollConceptPage() {
-  return <RollConceptView />;
+  return <RollMobileLaunch />;
 }

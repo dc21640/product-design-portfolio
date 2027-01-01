@@ -1,6 +1,6 @@
 import '@/app/mobile-concepts.css';
 import type { Metadata } from 'next';
-import { MobileHubView } from '@/components/mobile-showcase-views';
+import { MobileLineupView } from '@/components/mobile-lineup-view';
 
 export const metadata: Metadata = {
   title: 'Mobile Product Concepts',
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function MobileConceptsPage() {
-  return <MobileHubView />;
+  return <MobileLineupView />;
 }

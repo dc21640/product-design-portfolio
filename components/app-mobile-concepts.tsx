@@ -386,7 +386,7 @@ export const transitMobileScreens: ConceptScreenDef[] = [
           </div>
         </div>
         <div className="ms-muted" style={{ marginTop: 'auto', fontSize: 9 }}>
-          Stored locally · Published timetable only
+          Stored locally · Sample timetable concept
         </div>
       </div>
     ),

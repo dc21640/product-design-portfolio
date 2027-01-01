@@ -1,6 +1,6 @@
 import '@/app/mobile-concepts.css';
 import type { Metadata } from 'next';
-import { MobileAdaptationView } from '@/components/mobile-adaptation-view';
+import { ConceptMobileLaunch } from '@/components/concept-mobile-launch';
 
 export const metadata: Metadata = {
   title: 'TransitFlow — Mobile Concept',
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <MobileAdaptationView slug="transitflow" />;
+  return <ConceptMobileLaunch slug="transitflow" />;
 }

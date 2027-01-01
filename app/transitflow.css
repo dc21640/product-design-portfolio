@@ -917,3 +917,50 @@
   line-height: 1.5;
   color: var(--tf-accent);
 }
+
+/* ── Reliability upgrade additions ───────────────────────────────────────── */
+.tf-banner-warn {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(242, 193, 78, 0.11);
+  border: 1px solid rgba(242, 193, 78, 0.45);
+  color: var(--tf-text);
+  font-size: 13px;
+}
+
+.tf-banner-warn strong {
+  display: block;
+  color: var(--tf-amber);
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.tf-banner-warn p {
+  margin: 0;
+  color: var(--tf-body);
+  line-height: 1.45;
+}
+
+.tf-next-trip-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--tf-bg);
+  border: 1px solid rgba(82, 196, 160, 0.4);
+  display: grid;
+  gap: 8px;
+}
+
+.tf-next-trip-card strong {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--tf-accent);
+}
+
+.tf-next-trip-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--tf-text);
+}

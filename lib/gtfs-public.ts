@@ -27,6 +27,10 @@ export type NetworkResponse = {
   stops: MapStop[];
   calendarStart: string | null;
   calendarEnd: string | null;
+  feedVersion?: string | null;
+  isFeedExpired?: boolean;
+  serviceActiveToday?: boolean;
+  nextServiceDate?: string | null;
   feedUpdatedAt: string;
   sourceUrl: string;
   notice: string;
@@ -74,6 +78,15 @@ export type TripOption = {
 
 export type PlanMode = 'depart' | 'arrive';
 
+export type NextAvailableTrip = {
+  date: string;
+  departure: string;
+  arrival: string;
+  durationMin: number;
+  transfers: number;
+  routeNames: string[];
+};
+
 export type PlanResponse = {
   options: TripOption[];
   date: string;
@@ -81,6 +94,11 @@ export type PlanResponse = {
   mode?: PlanMode;
   dataStart: string | null;
   dataEnd: string | null;
+  feedVersion?: string | null;
+  isFeedExpired?: boolean;
+  serviceActive?: boolean;
+  nextServiceDate?: string | null;
+  nextAvailableTrip?: NextAvailableTrip | null;
   feedUpdatedAt?: string;
   message: string;
   scheduledOnly: true;

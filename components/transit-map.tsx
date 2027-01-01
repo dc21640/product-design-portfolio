@@ -13,28 +13,6 @@ import type {
   TripOption,
 } from '@/lib/gtfs-public';
 
-const BLACKSBURG_CODES = new Set([
-  'BMR',
-  'CAS',
-  'CRB',
-  'CRC',
-  'HDG',
-  'HWA',
-  'HWB',
-  'HWC',
-  'HXP',
-  'HXS',
-  'NMG',
-  'PHB',
-  'PHD',
-  'PRG',
-  'SMA',
-  'SME',
-  'SMS',
-  'TCP',
-  'TCR',
-  'UCB',
-]);
 const MAP_CENTER: [number, number] = [37.2296, -80.4139];
 const BT_SCHEDULES = 'https://ridebt.org/schedules';
 const SAVED_TRIPS_KEY = 'transitflow-saved-trips-v1';
@@ -215,11 +193,8 @@ export function TransitMap() {
   }, [reload]);
 
   const routes = useMemo(
-    () =>
-      data?.routes
-        .filter((r) => sample || BLACKSBURG_CODES.has(r.shortName.toUpperCase()))
-        .sort((a, b) => a.shortName.localeCompare(b.shortName)) || [],
-    [data, sample]
+    () => (data?.routes ? [...data.routes].sort((a, b) => a.shortName.localeCompare(b.shortName)) : []),
+    [data]
   );
   const relevantRouteIds = useMemo(() => new Set(routes.map((r) => r.id)), [routes]);
   const stops = useMemo(
@@ -818,6 +793,22 @@ export function TransitMap() {
               </div>
             ) : (
               <>
+                {data && !sample && data.isFeedExpired && (
+                  <div className="tf-banner-warn" role="alert">
+                    <strong>Schedule feed expired ({data.calendarEnd})</strong>
+                    <p>Check ridebt.org/schedules for updated Blacksburg Transit service before traveling.</p>
+                  </div>
+                )}
+                {data && !sample && !data.isFeedExpired && data.serviceActiveToday === false && (
+                  <div className="tf-banner-warn" role="status">
+                    <strong>No service today</strong>
+                    <p>
+                      {data.nextServiceDate
+                        ? `Next scheduled service starts ${data.nextServiceDate}.`
+                        : 'No scheduled service found within the current feed.'}
+                    </p>
+                  </div>
+                )}
                 <h2>Where are you heading?</h2>
                 {!plan && (
                   <p className="tf-contextual-hint">
@@ -1018,6 +1009,7 @@ export function TransitMap() {
                     {data?.calendarStart && data?.calendarEnd && (
                       <p className="tf-coverage">
                         Published coverage: {data.calendarStart} to {data.calendarEnd}
+                        {data.feedVersion ? ` (${data.feedVersion})` : ''}
                       </p>
                     )}
                     <p>{data?.notice ?? 'Loading the published timetable.'}</p>
@@ -1080,7 +1072,9 @@ export function TransitMap() {
                       <h3>
                         {sortedOptions.length
                           ? `${sortedOptions.length} scheduled ${sortedOptions.length === 1 ? 'route' : 'routes'}`
-                          : 'No routes found'}
+                          : plan.serviceActive === false
+                            ? 'No service on this date'
+                            : 'No routes found'}
                       </h3>
                       {sortedOptions.length > 1 && (
                         <select
@@ -1097,7 +1091,33 @@ export function TransitMap() {
                         </select>
                       )}
                     </div>
-                    {!sortedOptions.length && <p>{plan.message}</p>}
+                    {!sortedOptions.length && (
+                      <>
+                        <p>{plan.message}</p>
+                        {plan.nextAvailableTrip && (
+                          <div className="tf-next-trip-card">
+                            <strong>Next available trip</strong>
+                            <p>
+                              {plan.nextAvailableTrip.date} · {plan.nextAvailableTrip.departure} →{' '}
+                              {plan.nextAvailableTrip.arrival} ({plan.nextAvailableTrip.durationMin} min ·{' '}
+                              {plan.nextAvailableTrip.routeNames.join(' → ')})
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nt = plan.nextAvailableTrip!;
+                                setDate(nt.date);
+                                setTime(nt.departure.replace(/\s*\+1 day$/, ''));
+                                setPlanMode('depart');
+                                void executePlan(from, to, nt.date, nt.departure.replace(/\s*\+1 day$/, ''), 'depart');
+                              }}
+                            >
+                              Check {plan.nextAvailableTrip.date} at {plan.nextAvailableTrip.departure}
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
                     {sortedOptions.map((opt, i) => (
                       <button
                         key={i}

@@ -100,6 +100,7 @@ add('calendar_dates.txt', [
   'service_id,date,exception_type',
   'WEEKDAY,20261126,2', // Thanksgiving holiday removal
   'WEEKEND,20261126,1', // Holiday weekend-style service addition
+  'WEEKDAY,20261125,2', // Complete no-service day (e.g. closure)
 ]);
 add('transfers.txt', [
   'from_stop_id,to_stop_id,transfer_type,min_transfer_time',
@@ -137,10 +138,39 @@ async function main() {
   const arriveBy = await api.planTrip({ from: 'A', to: 'C', date: '2026-11-12', time: '09:30', mode: 'arrive' });
   assert.equal(arriveBy.options[0].arrival, '09:25');
 
-  // GTFS post-midnight time (>24:00)
+  // GTFS post-midnight time (>24:00) on origin day
   const afterMid = await api.planTrip({ from: 'A', to: 'C', date: '2026-11-12', time: '23:40' });
   assert.equal(afterMid.options[0].departure, '23:50');
   assert.equal(afterMid.options[0].arrival, '00:15 +1 day');
+
+  // Previous-day after-midnight carry-over: 00:05 Saturday catches Friday's 24:10 -> 24:30 trip
+  const carryFiles = { ...files };
+  carryFiles['trips.txt'] = Buffer.from(
+    files['trips.txt'].toString('utf8') + 'R1,WEEKDAY,TCARRY,Owl Campus,S1\n'
+  );
+  carryFiles['stop_times.txt'] = Buffer.from(
+    files['stop_times.txt'].toString('utf8') + 'TCARRY,24:10:00,24:10:00,A,1\nTCARRY,24:30:00,24:30:00,C,2\n'
+  );
+  const carryParsed = api.__testParse(carryFiles, 'https://example.test/gtfs.zip');
+  api.__testSet(carryParsed);
+  const carryTrip = await api.planTrip({ from: 'A', to: 'C', date: '2026-11-14', time: '00:05' });
+  assert.equal(carryTrip.options[0].departure, '00:10');
+  assert.equal(carryTrip.options[0].arrival, '00:30');
+  api.__testSet(parsed);
+
+  // Holiday complete no-service day (Wednesday 2026-11-25) reports no service + next available trip
+  const noService = await api.planTrip({ from: 'A', to: 'D', date: '2026-11-25', time: '08:00' });
+  assert.equal(noService.options.length, 0);
+  assert.equal(noService.serviceActive, false);
+  assert.equal(noService.nextServiceDate, '2026-11-26');
+  assert.equal(noService.nextAvailableTrip.date, '2026-11-26');
+  assert.equal(noService.nextAvailableTrip.departure, '11:00');
+  assert.match(noService.message, /No service runs on 2026-11-25/);
+
+  // Expired feed detection (todayOverride past calendarEnd)
+  const expired = await api.planTrip({ from: 'A', to: 'C', date: '2026-11-12', time: '08:55', todayOverride: '2027-01-15' });
+  assert.equal(expired.isFeedExpired, true);
+  assert.match(expired.message, /Warning: feed expired on 2026-12-31/);
 
   // Holiday calendar exception (2026-11-26 is Thursday, weekday removed & weekend added)
   const holiday = await api.planTrip({ from: 'A', to: 'D', date: '2026-11-26', time: '08:00' });
@@ -155,8 +185,10 @@ async function main() {
   // Unavailable direction & out-of-coverage date
   const fail = await api.planTrip({ from: 'D', to: 'A', date: '2026-11-12', time: '08:00' });
   assert.equal(fail.options.length, 0);
-  const out = await api.planTrip({ from: 'A', to: 'B', date: '2027-01-20', time: '09:00' });
+  const out = await api.planTrip({ from: 'A', to: 'B', date: '2027-01-20', time: '09:00', todayOverride: '2026-12-15' });
   assert.match(out.message, /covers/);
+  const outExpired = await api.planTrip({ from: 'A', to: 'B', date: '2027-01-20', time: '09:00', todayOverride: '2027-01-05' });
+  assert.match(outExpired.message, /expired on 2026-12-31/);
 
   // Invalid date rejected (Feb 31)
   await assert.rejects(() => api.planTrip({ from: 'A', to: 'C', date: '2026-02-31', time: '09:00' }), /valid date/);

@@ -6,6 +6,7 @@ import type {
   MapRoute,
   MapStop,
   NetworkResponse,
+  NextAvailableTrip,
   PlanMode,
   PlanResponse,
   Point,
@@ -81,6 +82,41 @@ function fmt(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}${h >= 24 ? ' +1 day' : ''}`;
+}
+
+function easternToday(): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const by = (name: string) => parts.find((x) => x.type === name)?.value || '00';
+  return `${by('year')}-${by('month')}-${by('day')}`;
+}
+
+function shiftIsoDate(date: string, deltaDays: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+function activeTripIds(feed: ParsedFeed, date: string): Set<string> {
+  const active = new Set<string>();
+  for (const t of feed.trips) {
+    if (activeService(feed, t.serviceId, date)) active.add(t.id);
+  }
+  return active;
+}
+
+function findNextServiceDate(feed: ParsedFeed, afterDate: string, maxDays = 45): string | null {
+  const end = feed.network.calendarEnd;
+  for (let offset = 1; offset <= maxDays; offset++) {
+    const candidate = shiftIsoDate(afterDate, offset);
+    if (end && candidate > end) break;
+    if (activeTripIds(feed, candidate).size > 0) return candidate;
+  }
+  return null;
 }
 
 function isValidIsoDate(date: string): boolean {
@@ -307,6 +343,7 @@ function parse(files: Record<string, Uint8Array>, url: string): ParsedFeed {
 
   const infoStart = rowsInfo[0]?.feed_start_date;
   const infoEnd = rowsInfo[0]?.feed_end_date;
+  const feedVersion = rowsInfo[0]?.feed_version || null;
   const dateKeys = [
     ...(infoStart ? [infoStart] : []),
     ...rowsCalendar.map((r) => r.start_date),
@@ -319,19 +356,35 @@ function parse(files: Record<string, Uint8Array>, url: string): ParsedFeed {
   ].filter((v) => /^\d{8}$/.test(v));
   const start = iso(dateKeys.sort()[0] || '');
   const end = iso(endKeys.sort().at(-1) || '');
+  const today = easternToday();
+  const isFeedExpired = Boolean(end && today > end);
 
-  const network: NetworkResponse = {
-    agency: 'Blacksburg Transit',
-    routes: Array.from(routes.values()),
-    stops: Array.from(stops.values()).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
-    calendarStart: start,
-    calendarEnd: end,
-    feedUpdatedAt: new Date().toISOString(),
-    sourceUrl: url,
-    notice:
-      'Scheduled GTFS data from Blacksburg Transit. No live bus positions, arrival predictions, service alerts, or pedestrian routing.',
+  const parsed: ParsedFeed = {
+    network: {
+      agency: 'Blacksburg Transit',
+      routes: Array.from(routes.values()),
+      stops: Array.from(stops.values()).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+      calendarStart: start,
+      calendarEnd: end,
+      feedVersion,
+      isFeedExpired,
+      feedUpdatedAt: new Date().toISOString(),
+      sourceUrl: url,
+      notice:
+        'Scheduled GTFS data from Blacksburg Transit. No live bus positions, arrival predictions, service alerts, or pedestrian routing.',
+    },
+    trips: Array.from(trips.values()),
+    shapes,
+    routes,
+    stops,
+    calendars,
+    exceptions,
+    tripByStop,
+    minTransfers,
   };
-  return { network, trips: Array.from(trips.values()), shapes, routes, stops, calendars, exceptions, tripByStop, minTransfers };
+  parsed.network.serviceActiveToday = activeTripIds(parsed, today).size > 0;
+  parsed.network.nextServiceDate = parsed.network.serviceActiveToday ? null : findNextServiceDate(parsed, today);
+  return parsed;
 }
 
 export async function getFeed(): Promise<ParsedFeed> {
@@ -361,7 +414,7 @@ export async function getNetwork(sample = false): Promise<NetworkResponse> {
   return (sample ? sampleFeed() : await getFeed()).network;
 }
 
-function buildLeg(t: STrip, fromIdx: number, toIdx: number, feed: ParsedFeed): TripLeg {
+function buildLeg(t: STrip, fromIdx: number, toIdx: number, feed: ParsedFeed, minuteOffset = 0): TripLeg {
   const a = t.stops[fromIdx];
   const b = t.stops[toIdx];
   const r = feed.routes.get(t.routeId)!;
@@ -369,11 +422,13 @@ function buildLeg(t: STrip, fromIdx: number, toIdx: number, feed: ParsedFeed): T
   const toStop = feed.stops.get(b.stopId)!;
   const fullShape = feed.shapes.get(t.shapeId) || r.shape;
   const hasPublished = fullShape.length >= 2;
+  const depMin = a.departure + minuteOffset;
+  const arrMin = b.arrival + minuteOffset;
   const legStops: LegStop[] = t.stops.slice(fromIdx, toIdx + 1).map((st) => ({
     id: st.stopId,
     name: feed.stops.get(st.stopId)!.name,
-    arrival: fmt(st.arrival),
-    departure: fmt(st.departure),
+    arrival: fmt(Math.max(0, st.arrival + minuteOffset)),
+    departure: fmt(Math.max(0, st.departure + minuteOffset)),
   }));
   return {
     routeId: r.id,
@@ -386,10 +441,10 @@ function buildLeg(t: STrip, fromIdx: number, toIdx: number, feed: ParsedFeed): T
     toStopId: b.stopId,
     fromName: fromStop.name,
     toName: toStop.name,
-    departure: fmt(a.departure),
-    arrival: fmt(b.arrival),
-    departureMinutes: a.departure,
-    arrivalMinutes: b.arrival,
+    departure: fmt(Math.max(0, depMin)),
+    arrival: fmt(Math.max(0, arrMin)),
+    departureMinutes: depMin,
+    arrivalMinutes: arrMin,
     stopCount: Math.max(0, toIdx - fromIdx),
     stops: legStops,
     shape: hasPublished ? sliceShape(fullShape, fromStop, toStop) : [],
@@ -397,52 +452,40 @@ function buildLeg(t: STrip, fromIdx: number, toIdx: number, feed: ParsedFeed): T
   };
 }
 
-export async function planTrip(
-  params: { from: string; to: string; date: string; time: string; mode?: PlanMode },
-  sample = false
-): Promise<PlanResponse> {
-  const feed = sample ? sampleFeed() : await getFeed();
-  const { from, to, date, time } = params;
-  const mode: PlanMode = params.mode === 'arrive' ? 'arrive' : 'depart';
-  const min = mins(`${time}:00`);
-  if (!isValidIsoDate(date) || !/^\d{2}:\d{2}$/.test(time) || min < 0 || min >= 1440) {
-    throw Error('Choose a valid date and time.');
-  }
-  if (!feed.stops.has(from) || !feed.stops.has(to) || from === to) {
-    throw Error('Choose two different bus stops from the map.');
-  }
+function searchOptionsOnDate(
+  feed: ParsedFeed,
+  from: string,
+  to: string,
+  date: string,
+  min: number,
+  mode: PlanMode,
+  windowSpanMin = 360
+): TripOption[] {
+  const active = activeTripIds(feed, date);
+  const prevActive = min < 240 ? activeTripIds(feed, shiftIsoDate(date, -1)) : new Set<string>();
+  const windowStart = mode === 'arrive' ? Math.max(0, min - windowSpanMin) : min;
+  const windowEnd = mode === 'arrive' ? min : min + windowSpanMin;
 
-  const start = feed.network.calendarStart;
-  const end = feed.network.calendarEnd;
-  if ((start && date < start) || (end && date > end)) {
-    return {
-      options: [],
-      date,
-      requestedTime: time,
-      mode,
-      dataStart: start,
-      dataEnd: end,
-      feedUpdatedAt: feed.network.feedUpdatedAt,
-      message: `The published schedule dataset covers ${start || '?'} to ${end || '?'}. Select a covered date or consult BT for updated service.`,
-      scheduledOnly: true,
-    };
-  }
-
-  const active = new Set<string>();
-  for (const t of feed.trips) {
-    if (activeService(feed, t.serviceId, date)) active.add(t.id);
-  }
-
-  const windowStart = mode === 'arrive' ? Math.max(0, min - 360) : min;
-  const windowEnd = mode === 'arrive' ? min : min + 360;
-
-  const first: { trip: STrip; index: number; departure: number }[] = [];
+  const first: { trip: STrip; index: number; departure: number; offset: number; activeSet: Set<string> }[] = [];
   for (const t of feed.tripByStop.get(from) || []) {
-    if (!active.has(t.id)) continue;
-    for (let i = 0; i < t.stops.length - 1; i++) {
-      const dep = t.stops[i].departure;
-      if (t.stops[i].stopId === from && dep >= windowStart && dep <= windowEnd) {
-        first.push({ trip: t, index: i, departure: dep });
+    if (active.has(t.id)) {
+      for (let i = 0; i < t.stops.length - 1; i++) {
+        const dep = t.stops[i].departure;
+        if (t.stops[i].stopId === from && dep >= windowStart && dep <= windowEnd) {
+          first.push({ trip: t, index: i, departure: dep, offset: 0, activeSet: active });
+        }
+      }
+    }
+    // Check previous service day's post-midnight (>24:00) carry-over trips
+    if (prevActive.has(t.id)) {
+      for (let i = 0; i < t.stops.length - 1; i++) {
+        const rawDep = t.stops[i].departure;
+        if (t.stops[i].stopId === from && rawDep >= 1440) {
+          const dep = rawDep - 1440;
+          if (dep >= windowStart && dep <= windowEnd) {
+            first.push({ trip: t, index: i, departure: dep, offset: -1440, activeSet: prevActive });
+          }
+        }
       }
     }
   }
@@ -469,8 +512,8 @@ export async function planTrip(
     results.push({
       legs,
       transfers: legs.length - 1,
-      departure: fmt(d),
-      arrival: fmt(a),
+      departure: fmt(Math.max(0, d)),
+      arrival: fmt(Math.max(0, a)),
       durationMin: a - d,
       waitMin: waits,
       totalStops,
@@ -481,32 +524,33 @@ export async function planTrip(
 
   // Direct journeys
   for (const item of first.slice(0, 180)) {
-    const { trip, index } = item;
+    const { trip, index, offset } = item;
     for (let j = index + 1; j < trip.stops.length; j++) {
       const tstop = trip.stops[j];
-      if (tstop.arrival > item.departure + 190) break;
-      if (tstop.stopId === to) add([buildLeg(trip, index, j, feed)]);
+      if (tstop.arrival + offset > item.departure + 190) break;
+      if (tstop.stopId === to) add([buildLeg(trip, index, j, feed, offset)]);
     }
   }
 
   // One-transfer journeys strictly at the identical published stop ID.
   if (results.length < 8) {
     for (const item of first.slice(0, 90)) {
-      const { trip, index } = item;
+      const { trip, index, offset, activeSet } = item;
       for (let j = index + 1; j < trip.stops.length; j++) {
         const x = trip.stops[j];
-        if (x.arrival > item.departure + 85) break;
+        const xArr = x.arrival + offset;
+        if (xArr > item.departure + 85) break;
         const minWait = feed.minTransfers.get(x.stopId) ?? 2;
         for (const next of feed.tripByStop.get(x.stopId) || []) {
-          if (next.id === trip.id || !active.has(next.id)) continue;
+          if (next.id === trip.id || !activeSet.has(next.id)) continue;
           const boarding = next.stops.findIndex(
-            (s) => s.stopId === x.stopId && s.departure >= x.arrival + minWait && s.departure <= x.arrival + 65
+            (s) => s.stopId === x.stopId && s.departure + offset >= xArr + minWait && s.departure + offset <= xArr + 65
           );
           if (boarding < 0) continue;
           for (let k = boarding + 1; k < next.stops.length; k++) {
-            if (next.stops[k].arrival > item.departure + 210) break;
+            if (next.stops[k].arrival + offset > item.departure + 210) break;
             if (next.stops[k].stopId === to) {
-              add([buildLeg(trip, index, j, feed), buildLeg(next, boarding, k, feed)]);
+              add([buildLeg(trip, index, j, feed, offset), buildLeg(next, boarding, k, feed, offset)]);
             }
           }
         }
@@ -530,8 +574,80 @@ export async function planTrip(
         a.legs[0].routeName.localeCompare(b.legs[0].routeName)
     );
   }
+  return results;
+}
 
+export async function planTrip(
+  params: { from: string; to: string; date: string; time: string; mode?: PlanMode; todayOverride?: string },
+  sample = false
+): Promise<PlanResponse> {
+  const feed = sample ? sampleFeed() : await getFeed();
+  const { from, to, date, time } = params;
+  const mode: PlanMode = params.mode === 'arrive' ? 'arrive' : 'depart';
+  const today = params.todayOverride && isValidIsoDate(params.todayOverride) ? params.todayOverride : easternToday();
+  const min = mins(`${time}:00`);
+  if (!isValidIsoDate(date) || !/^\d{2}:\d{2}$/.test(time) || min < 0 || min >= 1440) {
+    throw Error('Choose a valid date and time.');
+  }
+  if (!feed.stops.has(from) || !feed.stops.has(to) || from === to) {
+    throw Error('Choose two different bus stops from the map.');
+  }
+
+  const start = feed.network.calendarStart;
+  const end = feed.network.calendarEnd;
+  const isFeedExpired = !sample && Boolean(end && today > end);
+  if ((start && date < start) || (end && date > end)) {
+    return {
+      options: [],
+      date,
+      requestedTime: time,
+      mode,
+      dataStart: start,
+      dataEnd: end,
+      feedVersion: feed.network.feedVersion,
+      isFeedExpired,
+      serviceActive: false,
+      feedUpdatedAt: feed.network.feedUpdatedAt,
+      message: isFeedExpired
+        ? `Warning: the published schedule feed expired on ${end}. Check ridebt.org/schedules for updated service.`
+        : `The published schedule dataset covers ${start || '?'} to ${end || '?'}. Select a covered date or consult BT for updated service.`,
+      scheduledOnly: true,
+    };
+  }
+
+  const active = activeTripIds(feed, date);
+  const serviceActive = active.size > 0;
+  const results = serviceActive || min < 240 ? searchOptionsOnDate(feed, from, to, date, min, mode) : [];
   const sliced = results.slice(0, 6);
+
+  let nextServiceDate: string | null = null;
+  let nextAvailableTrip: NextAvailableTrip | null = null;
+  if (!sliced.length) {
+    nextServiceDate = findNextServiceDate(feed, date, 30);
+    if (nextServiceDate) {
+      const nextOpts = searchOptionsOnDate(feed, from, to, nextServiceDate, 0, 'depart', 1440);
+      if (nextOpts[0]) {
+        nextAvailableTrip = {
+          date: nextServiceDate,
+          departure: nextOpts[0].departure,
+          arrival: nextOpts[0].arrival,
+          durationMin: nextOpts[0].durationMin,
+          transfers: nextOpts[0].transfers,
+          routeNames: nextOpts[0].legs.map((l) => l.shortName || l.routeName.split(' · ')[0]),
+        };
+      }
+    }
+  }
+
+  const expiredPrefix = isFeedExpired ? `Warning: feed expired on ${end}. ` : '';
+  const message = sliced.length
+    ? `${expiredPrefix}Scheduled trips found. Times are from the published timetable, not live predictions.`
+    : !serviceActive
+      ? `${expiredPrefix}No service runs on ${date}${nextServiceDate ? `. Next scheduled service is ${nextServiceDate}` : ''}.`
+      : mode === 'arrive'
+        ? `${expiredPrefix}No matching direct or one-transfer scheduled trip arrives by this time within the preceding six hours.`
+        : `${expiredPrefix}No matching direct or one-transfer scheduled trip was found within the next six hours at these exact stops. This is not proof that no service exists.`;
+
   return {
     options: sliced,
     date,
@@ -539,12 +655,13 @@ export async function planTrip(
     mode,
     dataStart: start,
     dataEnd: end,
+    feedVersion: feed.network.feedVersion,
+    isFeedExpired,
+    serviceActive,
+    nextServiceDate,
+    nextAvailableTrip,
     feedUpdatedAt: feed.network.feedUpdatedAt,
-    message: sliced.length
-      ? 'Scheduled trips found. Times are from the published timetable, not live predictions.'
-      : mode === 'arrive'
-        ? 'No matching direct or one-transfer scheduled trip arrives by this time within the preceding six hours.'
-        : 'No matching direct or one-transfer scheduled trip was found within the next six hours at these exact stops. This is not proof that no service exists.',
+    message,
     scheduledOnly: true,
   };
 }

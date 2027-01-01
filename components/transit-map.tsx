@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type * as Leaflet from 'leaflet';
 import { TransitStopCombobox } from '@/components/transit-stop-combobox';
+import {
+  estimateWalkLeg,
+  findNearestStops,
+  shiftClockLabel,
+  type WalkPin,
+} from '@/lib/transit-walk';
 import type {
   DeparturesResponse,
   MapRoute,
@@ -138,6 +144,11 @@ export function TransitMap() {
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
   const [locationNote, setLocationNote] = useState('');
+  const [pinMode, setPinMode] = useState<'none' | 'origin' | 'destination'>('none');
+  const [originPin, setOriginPin] = useState<WalkPin | null>(null);
+  const [destPin, setDestPin] = useState<WalkPin | null>(null);
+  const pinModeRef = useRef<'none' | 'origin' | 'destination'>('none');
+  const stopsRef = useRef<MapStop[]>([]);
   const [sample, setSample] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [panelTab, setPanelTab] = useState<'plan' | 'saved'>('plan');
@@ -147,6 +158,10 @@ export function TransitMap() {
   useEffect(() => {
     setSavedTrips(loadSavedTrips());
   }, []);
+
+  useEffect(() => {
+    pinModeRef.current = pinMode;
+  }, [pinMode]);
 
   function persistSaved(next: SavedTrip[]) {
     setSavedTrips(next);
@@ -202,6 +217,9 @@ export function TransitMap() {
     [data, relevantRouteIds]
   );
   const stopIndex = useMemo(() => new Map(stops.map((s) => [s.id, s])), [stops]);
+  useEffect(() => {
+    stopsRef.current = stops;
+  }, [stops]);
   const routeIndex = useMemo(() => new Map(routes.map((r) => [r.id, r])), [routes]);
   const activeRoute = routeIndex.get(routeId);
   const shownStops = useMemo(
@@ -351,6 +369,29 @@ export function TransitMap() {
       networkLayers.current = L.layerGroup().addTo(m);
       itineraryLayers.current = L.layerGroup().addTo(m);
       locationLayer.current = L.layerGroup().addTo(m);
+      m.on('click', (ev: Leaflet.LeafletMouseEvent) => {
+        const mode = pinModeRef.current;
+        if (mode === 'none') return;
+        const here = { lat: ev.latlng.lat, lon: ev.latlng.lng };
+        const nearest = findNearestStops(here, stopsRef.current, 1)[0];
+        if (!nearest) return;
+        const pin: WalkPin = {
+          lat: here.lat,
+          lon: here.lon,
+          label: mode === 'origin' ? 'Start pin' : 'Destination pin',
+          source: 'pin',
+        };
+        if (mode === 'origin') {
+          setOriginPin(pin);
+          chooseStop(nearest.stop.id, 'from');
+          setLocationNote(`Start pin set near ${nearest.stop.name} (~${nearest.meters} m straight-line, walk time estimated).`);
+        } else {
+          setDestPin(pin);
+          chooseStop(nearest.stop.id, 'to');
+          setLocationNote(`Destination pin set near ${nearest.stop.name} (~${nearest.meters} m straight-line, walk time estimated).`);
+        }
+        setPinMode('none');
+      });
       map.current = m;
       setMapReady(true);
       window.requestAnimationFrame(() => m.invalidateSize());
@@ -492,6 +533,60 @@ export function TransitMap() {
       });
     }
   }, [chosen, stopIndex, mapReady]);
+
+  // Draw dashed estimated walking legs & pins on map
+  useEffect(() => {
+    const L = leaflet.current,
+      layer = locationLayer.current;
+    if (!L || !layer) return;
+    layer.clearLayers();
+    if (originPin) {
+      L.circleMarker([originPin.lat, originPin.lon], {
+        radius: 8,
+        color: '#f7f7f5',
+        weight: 3,
+        fillColor: '#4e8df5',
+        fillOpacity: 1,
+      })
+        .bindTooltip(esc(`${originPin.label} (walk estimate)`))
+        .addTo(layer);
+      const fromStop = stopIndex.get(from);
+      if (fromStop) {
+        L.polyline(
+          [
+            [originPin.lat, originPin.lon],
+            [fromStop.lat, fromStop.lon],
+          ],
+          { color: '#9cdbc7', weight: 3, dashArray: '6 8', opacity: 0.9 }
+        )
+          .bindTooltip('Estimated walk to stop (straight-line)')
+          .addTo(layer);
+      }
+    }
+    if (destPin) {
+      L.circleMarker([destPin.lat, destPin.lon], {
+        radius: 8,
+        color: '#f7f7f5',
+        weight: 3,
+        fillColor: '#e07a6f',
+        fillOpacity: 1,
+      })
+        .bindTooltip(esc(`${destPin.label} (walk estimate)`))
+        .addTo(layer);
+      const toStop = stopIndex.get(to);
+      if (toStop) {
+        L.polyline(
+          [
+            [toStop.lat, toStop.lon],
+            [destPin.lat, destPin.lon],
+          ],
+          { color: '#f0b2a8', weight: 3, dashArray: '6 8', opacity: 0.9 }
+        )
+          .bindTooltip('Estimated walk from stop (straight-line)')
+          .addTo(layer);
+      }
+    }
+  }, [originPin, destPin, from, to, stopIndex, mapReady]);
 
   function focusStop(stop: MapStop) {
     setSelectedStop(stop.id);
@@ -644,41 +739,26 @@ export function TransitMap() {
         const here = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         setLocating(false);
         if (distanceKm(here, { lat: MAP_CENTER[0], lon: MAP_CENTER[1] }) > 18) {
-          setLocationError('You appear to be outside the Blacksburg map area.');
+          setLocationError('You appear to be outside the Blacksburg map area. Try dropping a map pin instead.');
           return;
-        }
-        const L = leaflet.current,
-          layer = locationLayer.current;
-        layer?.clearLayers();
-        if (L && layer) {
-          L.circleMarker([here.lat, here.lon], {
-            radius: 8,
-            color: '#fff',
-            weight: 3,
-            fillColor: '#4e8df5',
-            fillOpacity: 1,
-          })
-            .bindTooltip('Your approximate position')
-            .addTo(layer);
         }
         map.current?.setView([here.lat, here.lon], 15, {
           animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         });
-        const ranked = stops
-          .map((s) => ({ stop: s, km: distanceKm(here, s) }))
-          .sort((a, b) => a.km - b.km);
+        const ranked = findNearestStops(here, stops, 1);
         if (ranked[0]) {
-          const meters = Math.round(ranked[0].km * 1000);
+          const walkEst = estimateWalkLeg({ ...here, label: 'My location', source: 'location' }, ranked[0].stop, 'to-stop');
+          setOriginPin({ ...here, label: 'My location', source: 'location' });
           setSelectedStop(ranked[0].stop.id);
           chooseStop(ranked[0].stop.id, 'from');
           setLocationNote(
-            `Nearest published stop: ${ranked[0].stop.name} (~${meters} m straight-line estimate, not a walking route).`
+            `Nearest stop: ${ranked[0].stop.name} (${walkEst.label} — not a turn-by-turn street route).`
           );
         }
       },
       () => {
         setLocating(false);
-        setLocationError('Location permission was not granted. You can still search stops manually.');
+        setLocationError('Location permission was denied. Drop a map pin or search stops manually — everything still works.');
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
     );
@@ -843,10 +923,28 @@ export function TransitMap() {
                     </button>
                     <button
                       type="button"
+                      aria-pressed={pinMode === 'origin'}
+                      onClick={() => setPinMode((m) => (m === 'origin' ? 'none' : 'origin'))}
+                      disabled={!data}
+                    >
+                      {pinMode === 'origin' ? 'Tap map…' : 'Start pin'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={pinMode === 'destination'}
+                      onClick={() => setPinMode((m) => (m === 'destination' ? 'none' : 'destination'))}
+                      disabled={!data}
+                    >
+                      {pinMode === 'destination' ? 'Tap map…' : 'End pin'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         requestId.current++;
                         setFrom(to);
                         setTo(from);
+                        setOriginPin(destPin);
+                        setDestPin(originPin);
                         setPlan(null);
                         setPlanError('');
                         setSelectionAttempted(false);
@@ -861,6 +959,26 @@ export function TransitMap() {
                       ⇅ Swap
                     </button>
                   </div>
+                  {(originPin || destPin) && (
+                    <div className="tf-pin-chips" role="status">
+                      {originPin && (
+                        <span>
+                          {originPin.label}
+                          <button type="button" aria-label="Clear start pin" onClick={() => setOriginPin(null)}>
+                            ×
+                          </button>
+                        </span>
+                      )}
+                      {destPin && (
+                        <span>
+                          {destPin.label}
+                          <button type="button" aria-label="Clear end pin" onClick={() => setDestPin(null)}>
+                            ×
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <TransitStopCombobox
                     id="tf-to"
                     label="To"
@@ -1175,6 +1293,18 @@ export function TransitMap() {
                           </button>
                         </div>
                         <ol className="tf-directions">
+                          {originPin && stopIndex.get(chosen.legs[0].fromStopId) && (() => {
+                            const w = estimateWalkLeg(originPin, stopIndex.get(chosen.legs[0].fromStopId)!, 'to-stop');
+                            return (
+                              <li className="tf-walk-leg">
+                                <strong>{w.label}</strong>
+                                <p>
+                                  From {originPin.label} to {w.stopName}. Leave around{' '}
+                                  {shiftClockLabel(chosen.legs[0].departure, -w.estMinutes)} (estimate).
+                                </p>
+                              </li>
+                            );
+                          })()}
                           {chosen.legs.map((leg, i) => (
                             <li key={i}>
                               <div className="tf-leg-head">
@@ -1185,7 +1315,8 @@ export function TransitMap() {
                                 <strong>{leg.routeName}</strong>
                               </div>
                               <p>
-                                Board at {leg.fromName}, {leg.departure}. Get off at {leg.toName}, {leg.arrival}.
+                                Board at {leg.fromName}, {leg.departure}. Get off at {leg.toName}, {leg.arrival}.{' '}
+                                <span className="tf-tag-sched">Scheduled</span>
                               </p>
                               {leg.stops && leg.stops.length > 2 && (
                                 <details className="tf-leg-stops">
@@ -1211,6 +1342,19 @@ export function TransitMap() {
                               )}
                             </li>
                           ))}
+                          {destPin && stopIndex.get(chosen.legs.at(-1)!.toStopId) && (() => {
+                            const last = chosen.legs.at(-1)!;
+                            const w = estimateWalkLeg(destPin, stopIndex.get(last.toStopId)!, 'from-stop');
+                            return (
+                              <li className="tf-walk-leg">
+                                <strong>{w.label}</strong>
+                                <p>
+                                  From {w.stopName} to {destPin.label}. Arrive around{' '}
+                                  {shiftClockLabel(last.arrival, w.estMinutes)} (estimate).
+                                </p>
+                              </li>
+                            );
+                          })()}
                         </ol>
                       </>
                     )}

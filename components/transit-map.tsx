@@ -9,6 +9,7 @@ import {
   shiftClockLabel,
   type WalkPin,
 } from '@/lib/transit-walk';
+import { loadNetworkSnapshot, saveNetworkSnapshot } from '@/lib/transit-offline';
 import type {
   DeparturesResponse,
   MapRoute,
@@ -34,6 +35,7 @@ type SavedTrip = {
   time: string;
   mode: PlanMode;
   summary: string;
+  option?: TripOption;
   sample: boolean;
   savedAt: string;
 };
@@ -154,7 +156,24 @@ export function TransitMap() {
   const [panelTab, setPanelTab] = useState<'plan' | 'saved'>('plan');
   const [savedTrips, setSavedTrips] = useState<SavedTrip[]>([]);
   const [shareNotice, setShareNotice] = useState('');
+  const [isOffline, setIsOffline] = useState(false);
+  const [usingCachedSchedule, setUsingCachedSchedule] = useState(false);
   const [liveStatus, setLiveStatus] = useState<{ source: 'scheduled' | 'live'; ageSeconds: number | null; message: string } | null>(null);
+
+  useEffect(() => {
+    setIsOffline(!navigator.onLine);
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     fetch('/api/transit/live', { cache: 'no-store' })
@@ -200,8 +219,20 @@ export function TransitMap() {
       if (request !== networkRequest.current) return;
       setData(body as NetworkResponse);
       setSample(wantSample);
+      setUsingCachedSchedule(false);
+      if (!wantSample) void saveNetworkSnapshot(body as NetworkResponse);
     } catch (err) {
       if (request === networkRequest.current) {
+        if (!wantSample) {
+          const cached = await loadNetworkSnapshot();
+          if (cached?.routes?.length && cached?.stops?.length) {
+            setData(cached);
+            setSample(false);
+            setUsingCachedSchedule(true);
+            setProblem('');
+            return;
+          }
+        }
         setProblem(err instanceof Error ? err.message : 'Could not load bus network.');
       }
     } finally {
@@ -696,6 +727,7 @@ export function TransitMap() {
       time,
       mode: planMode,
       summary,
+      option: chosen,
       sample,
       savedAt: new Date().toISOString().slice(0, 10),
     };
@@ -784,15 +816,17 @@ export function TransitMap() {
         </strong>
         <span>Blacksburg, Virginia</span>
         <small role="status">
-          {loading
-            ? 'Loading routes…'
-            : sample
-              ? 'Sample scenario · not for travel'
-              : problem
-                ? 'Schedule unavailable'
-                : liveStatus?.source === 'live'
-                  ? `Live · ${liveStatus.ageSeconds ?? 0}s ago`
-                  : 'Scheduled · no public live feed'}
+          {isOffline || usingCachedSchedule
+            ? 'Offline · cached schedule'
+            : loading
+              ? 'Loading routes…'
+              : sample
+                ? 'Sample scenario · not for travel'
+                : problem
+                  ? 'Schedule unavailable'
+                  : liveStatus?.source === 'live'
+                    ? `Live · ${liveStatus.ageSeconds ?? 0}s ago`
+                    : 'Scheduled · no public live feed'}
         </small>
       </header>
 
@@ -869,6 +903,21 @@ export function TransitMap() {
                             {trip.sample ? ' · Sample' : ''}
                           </span>
                           <small>{trip.summary}</small>
+                          {trip.option && (
+                            <details className="tf-leg-stops">
+                              <summary>View saved directions ({trip.option.legs.length} {trip.option.legs.length === 1 ? 'leg' : 'legs'})</summary>
+                              <ul>
+                                {trip.option.legs.map((l, idx) => (
+                                  <li key={idx}>
+                                    <span>
+                                      {l.shortName || l.routeName}: {l.fromName} → {l.toName}
+                                    </span>
+                                    <small>{l.departure}–{l.arrival}</small>
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
                           {outOfRange && (
                             <p className="tf-stale-note">Outside current feed coverage — verify schedule before travel.</p>
                           )}
@@ -893,6 +942,12 @@ export function TransitMap() {
               </div>
             ) : (
               <>
+                {(isOffline || usingCachedSchedule) && (
+                  <div className="tf-banner-warn" role="status">
+                    <strong>Offline mode</strong>
+                    <p>Showing your cached Blacksburg schedule and saved trips. Live trip queries resume when connected.</p>
+                  </div>
+                )}
                 {data && !sample && data.isFeedExpired && (
                   <div className="tf-banner-warn" role="alert">
                     <strong>Schedule feed expired ({data.calendarEnd})</strong>

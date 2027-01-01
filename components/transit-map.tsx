@@ -154,6 +154,18 @@ export function TransitMap() {
   const [panelTab, setPanelTab] = useState<'plan' | 'saved'>('plan');
   const [savedTrips, setSavedTrips] = useState<SavedTrip[]>([]);
   const [shareNotice, setShareNotice] = useState('');
+  const [liveStatus, setLiveStatus] = useState<{ source: 'scheduled' | 'live'; ageSeconds: number | null; message: string } | null>(null);
+
+  useEffect(() => {
+    fetch('/api/transit/live', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        if (body && body.source) setLiveStatus({ source: body.source, ageSeconds: body.ageSeconds ?? null, message: body.message || '' });
+      })
+      .catch(() => {
+        setLiveStatus({ source: 'scheduled', ageSeconds: null, message: 'Live feed check failed — using scheduled timetable.' });
+      });
+  }, []);
 
   useEffect(() => {
     setSavedTrips(loadSavedTrips());
@@ -778,7 +790,9 @@ export function TransitMap() {
               ? 'Sample scenario · not for travel'
               : problem
                 ? 'Schedule unavailable'
-                : 'Published schedules · not live'}
+                : liveStatus?.source === 'live'
+                  ? `Live · ${liveStatus.ageSeconds ?? 0}s ago`
+                  : 'Scheduled · no public live feed'}
         </small>
       </header>
 
@@ -1137,6 +1151,7 @@ export function TransitMap() {
                       </p>
                     )}
                     <p>{data?.notice ?? 'Loading the published timetable.'}</p>
+                    {liveStatus && <p className="tf-live-note">{liveStatus.message}</p>}
                     <a href={BT_SCHEDULES} target="_blank" rel="noopener noreferrer">
                       Official BT schedules ↗
                     </a>

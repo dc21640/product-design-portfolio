@@ -174,11 +174,11 @@ async function run() {
 
     // Unsupported file upload rejected safely
     await page.locator('.cp-sources-view input[type="file"]').setInputFiles({
-      name: 'scan.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.4 fake'),
+      name: 'notes.docx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: Buffer.from('PK fake docx'),
     });
-    await expect(page.locator('.cp-error')).toContainText('TXT, MD, CSV, or JSON');
+    await expect(page.locator('.cp-error')).toContainText('PDF (text-based), TXT, MD, CSV, or JSON');
 
     // Saved research preserved with stale badges
     await page.getByRole('navigation', { name: 'Clarity workspace areas' }).getByRole('button', { name: /^Saved/ }).click();
@@ -224,6 +224,8 @@ async function run() {
     await pageD.getByRole('button', { name: /^Search sources/ }).click();
     await expect(pageD.getByRole('button', { name: 'Generate AI synthesis', exact: true })).toBeVisible();
     await pageD.getByRole('button', { name: 'Generate AI synthesis', exact: true }).click();
+    await expect(pageD.locator('.cp-ai-consent')).toContainText('Anthropic');
+    await pageD.getByRole('button', { name: 'Send excerpts & synthesize', exact: true }).click();
     await expect(pageD.locator('.cp-response')).toContainText('did not meet citation checks');
     await ctxD.close();
     console.log('PASS Journey D (Optional AI citation-check fallback verified with mocked provider)');

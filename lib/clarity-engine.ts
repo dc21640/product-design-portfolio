@@ -1,13 +1,20 @@
 /** Source-first retrieval and comparison helpers shared by the Clarity API and tests. */
+export type SourcePage = {
+  page: number;
+  text: string;
+};
+
 export type ResearchSource = {
   id: string;
   title: string;
   body: string;
-  kind?: 'sample' | 'text' | 'file';
+  kind?: 'sample' | 'text' | 'file' | 'pdf';
   fileName?: string;
   importedAt?: string;
   included?: boolean;
   revision?: number;
+  pages?: SourcePage[];
+  pageCount?: number;
 };
 
 export type Evidence = {
@@ -15,6 +22,7 @@ export type Evidence = {
   title: string;
   quote: string;
   score: number;
+  page?: number;
 };
 
 export type SourceComparisonGroup = {
@@ -96,23 +104,29 @@ export function retrieve(question: string, sources: ResearchSource[], max = 5): 
   const qTerms = terms(question);
   if (!qTerms.length) return [];
   const ranked = sources
-    .flatMap((source) =>
-      chunkSource(source.body).map((quote, index) => {
+    .flatMap((source) => {
+      const units: { quote: string; page?: number }[] =
+        source.pages && source.pages.length > 0
+          ? source.pages.flatMap((pg) => chunkSource(pg.text).map((quote) => ({ quote, page: pg.page })))
+          : chunkSource(source.body).map((quote) => ({ quote, page: undefined }));
+      return units.map(({ quote, page }, index) => {
         const q = quote.toLowerCase();
         const matches = qTerms.filter((t) => q.includes(t));
-        return {
+        const evidence: Evidence = {
           sourceId: source.id,
           title: source.title,
           quote,
           score: matches.length * 10 + (qTerms.length && matches.length === qTerms.length ? 8 : 0) - index * 0.03,
         };
-      })
-    )
+        if (typeof page === 'number' && page >= 1) evidence.page = page;
+        return evidence;
+      });
+    })
     .sort((a, b) => b.score - a.score);
   const dedup = new Set<string>();
   return ranked
     .filter((e) => {
-      const id = `${e.sourceId}:${e.quote.slice(0, 100)}`;
+      const id = `${e.sourceId}:${e.page ?? 0}:${e.quote.slice(0, 100)}`;
       if (dedup.has(id)) return false;
       dedup.add(id);
       return true;

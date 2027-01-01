@@ -1690,3 +1690,144 @@
   line-height: 1.55;
   border-radius: 0 var(--radius-small) var(--radius-small) 0;
 }
+
+/* PDF drag-and-drop upload zone */
+.cp-dropzone {
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border: 1px dashed var(--cp-control-border);
+  border-radius: var(--radius-small);
+  background: rgba(181, 202, 188, 0.04);
+  color: var(--body);
+  font-size: 13px;
+  text-align: center;
+  transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out);
+}
+
+.cp-dropzone.is-active {
+  border-color: var(--accent);
+  background: rgba(181, 202, 188, 0.14);
+  color: var(--ink);
+}
+
+/* Two-source comparison pickers */
+.cp-compare-pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 16px;
+}
+
+.cp-compare-pickers label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.cp-compare-pickers select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-small);
+  border: 1px solid var(--cp-control-border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.cp-compare-pickers select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Pre-send AI synthesis disclosure & confirmation */
+.cp-ai-consent {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--cp-highlight-border);
+  border-radius: var(--radius-small);
+  background: rgba(62, 53, 31, 0.35);
+}
+
+.cp-ai-consent strong {
+  display: block;
+  font-size: 14px;
+  color: var(--cp-highlight-ink);
+  margin-bottom: 4px;
+}
+
+.cp-ai-consent p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--body);
+}
+
+.cp-ai-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* PDF page-context viewer inside CitationInspector */
+.cp-pdf-page-viewer {
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--cp-panel);
+  overflow: hidden;
+}
+
+.cp-pdf-page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.cp-pdf-page-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cp-pdf-page-controls button {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.cp-pdf-page-text {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 14px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--body);
+  white-space: pre-wrap;
+}
+
+.cp-pdf-page-text p {
+  margin: 0;
+}
+
+.cp-pdf-page-text mark {
+  background: var(--cp-highlight-bg);
+  color: var(--cp-highlight-ink);
+  border: 1px solid var(--cp-highlight-border);
+  border-radius: 3px;
+  padding: 1px 3px;
+}
+
+@media (max-width: 768px) {
+  .cp-compare-pickers {
+    grid-template-columns: 1fr;
+  }
+}

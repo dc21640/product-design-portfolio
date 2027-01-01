@@ -1,7 +1,10 @@
-import type { Evidence, ResearchSource, SourceComparison } from './clarity-engine';
+import type { Evidence, ResearchSource, SourceComparison, SourcePage } from './clarity-engine';
 
 export const CLARITY_MAX_SOURCES = 12;
-export const CLARITY_MAX_CHARS = 50000;
+export const CLARITY_MAX_CHARS = 120000;
+export const CLARITY_MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB
+export const CLARITY_MAX_TEXT_BYTES = 2 * 1024 * 1024; // 2 MB
+export const CLARITY_MAX_PDF_PAGES = 200;
 export const CLARITY_BACKUP_VERSION = 1;
 
 export type ClarityResult = {
@@ -63,15 +66,37 @@ export function sanitizeSources(raw: unknown): ResearchSource[] | null {
     const body = d.body.trim();
     if (!id || !title || body.length < 30 || body.length > CLARITY_MAX_CHARS || seen.has(id)) continue;
     seen.add(id);
+    const rawPages = Array.isArray(d.pages)
+      ? d.pages
+          .filter(
+            (p): p is SourcePage =>
+              !!p &&
+              typeof p === 'object' &&
+              typeof (p as SourcePage).page === 'number' &&
+              Number.isInteger((p as SourcePage).page) &&
+              (p as SourcePage).page >= 1 &&
+              typeof (p as SourcePage).text === 'string'
+          )
+          .slice(0, CLARITY_MAX_PDF_PAGES)
+          .map((p) => ({ page: p.page, text: p.text }))
+      : undefined;
     out.push({
       id,
       title,
       body,
-      kind: d.kind === 'sample' || d.kind === 'file' || d.kind === 'text' ? d.kind : undefined,
+      kind:
+        d.kind === 'sample' || d.kind === 'file' || d.kind === 'text' || d.kind === 'pdf'
+          ? d.kind
+          : undefined,
       fileName: typeof d.fileName === 'string' ? d.fileName.slice(0, 120) : undefined,
       importedAt: typeof d.importedAt === 'string' ? d.importedAt : undefined,
       included: typeof d.included === 'boolean' ? d.included : true,
       revision: typeof d.revision === 'number' && Number.isFinite(d.revision) ? d.revision : 1,
+      pages: rawPages && rawPages.length > 0 ? rawPages : undefined,
+      pageCount:
+        typeof d.pageCount === 'number' && Number.isInteger(d.pageCount) && d.pageCount >= 1
+          ? d.pageCount
+          : rawPages?.length,
     });
     if (out.length >= CLARITY_MAX_SOURCES) break;
   }
@@ -167,7 +192,10 @@ export function buildFindingMarkdown(item: SavedResearch, currentSources: Resear
     lines.push('', '## Supporting Evidence', '');
     evidence.forEach((ev) => {
       const staleNote = staleIds.includes(ev.sourceId) ? ' *(source changed or removed)*' : '';
-      lines.push(`### [${ev.sourceId}] ${ev.title}${staleNote}`, '', escapeBlockquote(ev.quote), '');
+      const pageNote = typeof ev.page === 'number' && ev.page >= 1 ? ` (p. ${ev.page})` : '';
+      const matchedSource = currentSources.find((s) => s.id === ev.sourceId);
+      const sampleNote = matchedSource?.kind === 'sample' ? ' *(fictional sample)*' : '';
+      lines.push(`### [${ev.sourceId}] ${ev.title}${pageNote}${sampleNote}${staleNote}`, '', escapeBlockquote(ev.quote), '');
     });
   }
   const comparison = item.result?.comparison;

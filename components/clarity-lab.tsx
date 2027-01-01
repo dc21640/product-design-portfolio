@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import { compareSources, type Evidence, type ResearchSource } from '@/lib/clarity-engine';
 import {
   buildAllSavedMarkdown,
   buildBackupJson,
   buildFindingMarkdown,
   CLARITY_MAX_CHARS,
+  CLARITY_MAX_PDF_BYTES,
   CLARITY_MAX_SOURCES,
+  CLARITY_MAX_TEXT_BYTES,
   downloadTextFile,
   formatLength,
   getStaleSourceIds,
@@ -19,6 +21,13 @@ import {
   type ClarityResult,
   type SavedResearch,
 } from '@/lib/clarity-export';
+import { ClarityPdfError, extractPdfPages } from '@/lib/clarity-pdf';
+import {
+  deleteDocPayload,
+  hydrateDocsFromVault,
+  isQuotaError,
+  saveDocPayload,
+} from '@/lib/clarity-storage';
 import { exampleQuestions, exampleSources } from '@/lib/clarity-samples';
 import { CitationInspector } from '@/components/clarity-citation-inspector';
 import { findPassageRange } from '@/lib/clarity-passages';
@@ -99,19 +108,39 @@ export function ClarityLab() {
   const [error, setError] = useState('');
   const [searchError, setSearchError] = useState('');
   const [loadingMode, setLoadingMode] = useState<'evidence' | 'ai'>('evidence');
+  const [importProgress, setImportProgress] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+  const [confirmingAiSend, setConfirmingAiSend] = useState(false);
+  const [compareA, setCompareA] = useState('');
+  const [compareB, setCompareB] = useState('');
   const requestRef = useRef<AbortController | null>(null);
   const retryRef = useRef<{ question: string; mode: 'evidence' | 'ai' } | null>(null);
 
   useEffect(() => () => requestRef.current?.abort(), []);
 
+  function toLocalStorageMeta(list: ResearchSource[]): ResearchSource[] {
+    return list.map((doc) => {
+      if (doc.kind === 'pdf' && doc.pages && doc.pages.length > 0) {
+        // Keep full PDF page arrays in IndexedDB; store compact text stub in localStorage so quota isn't exhausted.
+        const stub = doc.body.length > 600 ? doc.body.slice(0, 600) : doc.body;
+        return { ...doc, body: stub, pages: undefined, pageCount: doc.pageCount ?? doc.pages.length };
+      }
+      return doc;
+    });
+  }
+
   function persistDocs(next: ResearchSource[]): boolean {
     try {
-      localStorage.setItem(STORAGE_SOURCES, JSON.stringify(next));
+      localStorage.setItem(STORAGE_SOURCES, JSON.stringify(toLocalStorageMeta(next)));
       setSaveState('saved');
       return true;
-    } catch {
+    } catch (err) {
       setSaveState('error');
-      setError('Browser storage is full or unavailable. Changes may not persist after refresh.');
+      setError(
+        isQuotaError(err)
+          ? 'Browser storage is full. Remove a large source or export your research as Markdown/JSON.'
+          : 'Browser storage is unavailable. Changes may not persist after refresh.'
+      );
       return false;
     }
   }
@@ -144,13 +173,20 @@ export function ClarityLab() {
     });
   }
 
-  // Hydrate persisted state safely on mount.
+  // Hydrate persisted state safely on mount (preserving existing localStorage notes & saved data + hydrating PDF pages from IndexedDB).
   useEffect(() => {
+    let active = true;
     try {
       const storedDocs = localStorage.getItem(STORAGE_SOURCES);
       if (storedDocs) {
         const parsed = sanitizeSources(JSON.parse(storedDocs));
-        if (parsed) setDocs(withDefaults(parsed));
+        if (parsed) {
+          const initial = withDefaults(parsed);
+          setDocs(initial);
+          void hydrateDocsFromVault(initial).then((hydrated) => {
+            if (active) setDocs(hydrated);
+          });
+        }
       }
       const storedSaved = localStorage.getItem(STORAGE_SAVED);
       if (storedSaved) {
@@ -160,6 +196,9 @@ export function ClarityLab() {
     } catch {
       // Keep starter examples if storage is corrupt or unavailable.
     }
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -181,6 +220,16 @@ export function ClarityLab() {
   }
 
   const includedDocs = useMemo(() => docs.filter((d) => d.included !== false), [docs]);
+
+  useEffect(() => {
+    if (includedDocs.length >= 2) {
+      if (!includedDocs.some((d) => d.id === compareA)) setCompareA(includedDocs[0].id);
+      if (!includedDocs.some((d) => d.id === compareB) || compareB === compareA) {
+        const nextB = includedDocs.find((d) => d.id !== (compareA || includedDocs[0].id))?.id || includedDocs[1].id;
+        setCompareB(nextB);
+      }
+    }
+  }, [includedDocs, compareA, compareB]);
   const current = docs.find((d) => d.id === activeSource) || docs[0];
   const isExample = (doc: ResearchSource) =>
     exampleSources.some((sample) => sample.id === doc.id && sample.body === doc.body);
@@ -284,11 +333,15 @@ export function ClarityLab() {
               ...d,
               title,
               body,
+              pages: undefined,
+              pageCount: undefined,
+              kind: d.kind === 'pdf' ? 'text' : d.kind,
               revision: (d.revision ?? 1) + 1,
             }
           : d
       )
     );
+    void deleteDocPayload(editingId);
     if (answer?.evidence.some((e) => e.sourceId === editingId)) {
       setSourcesChangedSinceResult(true);
     }
@@ -304,29 +357,99 @@ export function ClarityLab() {
     if (answer) setSourcesChangedSinceResult(true);
   }
 
-  async function importFiles(event: ChangeEvent<HTMLInputElement>) {
+  async function processIncomingFiles(files: File[]) {
     setError('');
-    const files = Array.from(event.target.files || []);
+    setImportProgress('');
+    if (!files.length) return;
     if (files.length + docs.length > CLARITY_MAX_SOURCES) {
       setError(`The maximum is ${CLARITY_MAX_SOURCES} sources. Remove some or choose fewer files.`);
-      event.target.value = '';
       return;
     }
     const newDocs: ResearchSource[] = [];
     const problems: string[] = [];
-    for (const file of files) {
-      if (!/\.(txt|md|csv|json)$/i.test(file.name)) {
-        problems.push(`"${file.name}" skipped — import TXT, MD, CSV, or JSON files. Paste PDF text manually.`);
+    for (let i = 0; i < files.length; i += 1) {
+      const file = files[i];
+      const lower = file.name.toLowerCase();
+      const isPdf = lower.endsWith('.pdf') || file.type === 'application/pdf';
+      const isText = /\.(txt|md|csv|json)$/i.test(lower);
+
+      if (!isPdf && !isText) {
+        problems.push(
+          `"${file.name}" is unsupported. Upload PDF (text-based), TXT, MD, CSV, or JSON files.`
+        );
         continue;
       }
-      if (file.size > CLARITY_MAX_CHARS) {
-        problems.push(`"${file.name}" exceeds ${CLARITY_MAX_CHARS.toLocaleString()} bytes.`);
+
+      if (isPdf) {
+        if (file.size > CLARITY_MAX_PDF_BYTES) {
+          const mb = (file.size / (1024 * 1024)).toFixed(1);
+          problems.push(`"${file.name}" is ${mb} MB, which exceeds the 10 MB PDF limit.`);
+          continue;
+        }
+        try {
+          setImportProgress(`Reading "${file.name}"…`);
+          const extracted = await extractPdfPages(file, (page, total) => {
+            setImportProgress(`Reading "${file.name}" — page ${page} of ${total}…`);
+          });
+          const id = makeClarityId('S');
+          try {
+            await saveDocPayload({
+              id,
+              body: extracted.body,
+              pages: extracted.pages,
+              pageCount: extracted.pageCount,
+            });
+          } catch (storageErr) {
+            if (isQuotaError(storageErr)) {
+              problems.push(
+                `Browser storage is full — could not store "${file.name}". Remove existing sources and try again.`
+              );
+              setSaveState('error');
+              continue;
+            }
+            // Non-quota IndexedDB error (e.g. private browsing): warn but keep in current session.
+            setSaveState('error');
+            problems.push(
+              `Could not persist "${file.name}" in browser storage. It will remain available for this session only.`
+            );
+          }
+          newDocs.push({
+            id,
+            title: file.name.replace(/\.pdf$/i, '').slice(0, 120) || file.name.slice(0, 120),
+            fileName: file.name.slice(0, 120),
+            body: extracted.body,
+            pages: extracted.pages,
+            pageCount: extracted.pageCount,
+            kind: 'pdf',
+            importedAt: new Date().toISOString().slice(0, 10),
+            included: true,
+            revision: 1,
+          });
+        } catch (err) {
+          if (err instanceof ClarityPdfError) {
+            problems.push(err.message);
+          } else {
+            problems.push(`Could not process "${file.name}". Please ensure it is a valid text-based PDF.`);
+          }
+        }
+        continue;
+      }
+
+      if (file.size > CLARITY_MAX_TEXT_BYTES) {
+        const mb = (file.size / (1024 * 1024)).toFixed(1);
+        problems.push(`"${file.name}" is ${mb} MB, which exceeds the 2 MB text file limit.`);
         continue;
       }
       try {
         const body = (await file.text()).trim();
         if (body.length < 30) {
           problems.push(`"${file.name}" is too short (minimum 30 characters).`);
+          continue;
+        }
+        if (body.length > CLARITY_MAX_CHARS) {
+          problems.push(
+            `"${file.name}" contains ${body.length.toLocaleString()} characters, exceeding the ${CLARITY_MAX_CHARS.toLocaleString()}-character limit.`
+          );
           continue;
         }
         newDocs.push({
@@ -343,16 +466,32 @@ export function ClarityLab() {
         problems.push(`Could not read "${file.name}".`);
       }
     }
+    setImportProgress('');
     if (newDocs.length) {
       updateDocs((prev) => [...prev, ...newDocs]);
       setActiveSource(newDocs[0].id);
+      const pdfCount = newDocs.filter((d) => d.kind === 'pdf').length;
       setNotice(
-        `Imported ${newDocs.length} ${newDocs.length === 1 ? 'source' : 'sources'}. Re-search to include them.`
+        pdfCount > 0
+          ? `Imported ${newDocs.length} ${newDocs.length === 1 ? 'source' : 'sources'} locally in this browser (${pdfCount} PDF). Re-search to include them.`
+          : `Imported ${newDocs.length} ${newDocs.length === 1 ? 'source' : 'sources'}. Re-search to include them.`
       );
       if (answer) setSourcesChangedSinceResult(true);
     }
     if (problems.length) setError(problems.join(' '));
+  }
+
+  async function importFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files || []);
     event.target.value = '';
+    await processIncomingFiles(files);
+  }
+
+  async function handleFileDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setDragActive(false);
+    const files = Array.from(event.dataTransfer.files || []);
+    await processIncomingFiles(files);
   }
 
   function removeSource(id: string) {
@@ -365,6 +504,7 @@ export function ClarityLab() {
     }
     const target = docs.find((d) => d.id === id);
     updateDocs((prev) => prev.filter((d) => d.id !== id));
+    void deleteDocPayload(id);
     setPendingDeleteId(null);
     if (activeSource === id) setActiveSource(docs.find((d) => d.id !== id)?.id || '');
     if (editingId === id) setEditingId(null);
@@ -415,6 +555,7 @@ export function ClarityLab() {
     if (mode === 'ai' && !synthesisAvailable) return;
 
     setInspectionIndex(null);
+    setConfirmingAiSend(false);
     setQuestion(nextQuestion);
     setLoading(true);
     setLoadingMode(mode);
@@ -434,7 +575,12 @@ export function ClarityLab() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           question: query,
-          sources: scopeDocs.map(({ id, title, body }) => ({ id, title, body })),
+          sources: scopeDocs.map(({ id, title, body, pages }) => ({
+            id,
+            title,
+            body,
+            ...(pages && pages.length > 0 ? { pages } : {}),
+          })),
           mode,
         }),
       });
@@ -467,35 +613,44 @@ export function ClarityLab() {
     }
   }
 
-  function runComparison() {
+  function runComparison(overrideIds?: [string, string]) {
     setView('ask');
     setSearchError('');
     setNotice('');
+    setConfirmingAiSend(false);
     const query = question.trim();
     if (query.length < 3) {
-      setSearchError('Enter a question (at least 3 characters) to compare your included sources.');
+      setSearchError('Enter a question (at least 3 characters) to compare your sources.');
       questionRef.current?.focus();
       return;
     }
     if (includedDocs.length < 2) {
-      setSearchError('Include at least 2 sources to run a side-by-side comparison.');
+      setSearchError('Include at least 2 sources to compare passages side by side.');
       return;
     }
+    const idA = overrideIds?.[0] || compareA || includedDocs[0].id;
+    const idB = overrideIds?.[1] || compareB || includedDocs.find((d) => d.id !== idA)?.id || includedDocs[1].id;
+    const docA = includedDocs.find((d) => d.id === idA) || includedDocs[0];
+    const docB = includedDocs.find((d) => d.id === idB && d.id !== docA.id) || includedDocs.find((d) => d.id !== docA.id)!;
+    const pairDocs = [docA, docB];
+
+    setCompareA(docA.id);
+    setCompareB(docB.id);
     setInspectionIndex(null);
     setSourcesChangedSinceResult(false);
-    const comparison = compareSources(query, includedDocs, 2);
+    const comparison = compareSources(query, pairDocs, 2);
     const flattened: Evidence[] = comparison.groups.flatMap((g) => g.passages);
     const answerSummary =
       comparison.matchedSourceCount === 0
-        ? 'None of the included sources contain a strong match for this question. Try different keywords or include additional documents.'
-        : `Side-by-side evidence comparison across ${includedDocs.length} included sources (${comparison.matchedSourceCount} with direct matches). No AI synthesis was generated — review the quoted passages under each source.`;
+        ? `Neither "${docA.title}" nor "${docB.title}" contains a strong match for this question. Try different keywords or choose other sources.`
+        : `Side-by-side passage comparison between "${docA.title}" and "${docB.title}" (${comparison.matchedSourceCount} of 2 matched). No AI synthesis was generated — inspect the verbatim quotes below.`;
     const result: ClarityResult = {
       mode: 'evidence',
       answer: answerSummary,
       evidence: flattened,
       note: EVIDENCE_NOTICE,
       comparison,
-      sourceRevisions: snapshotRevisions(includedDocs),
+      sourceRevisions: snapshotRevisions(pairDocs),
     };
     setAnswer(result);
     setAnsweredQuestion(query);
@@ -591,7 +746,18 @@ export function ClarityLab() {
     if (!file) return;
     try {
       const parsed = parseBackupJson(await file.text());
-      updateDocs(() => withDefaults(parsed.sources));
+      const hydrated = withDefaults(parsed.sources);
+      for (const src of hydrated) {
+        if (src.kind === 'pdf' && src.pages && src.pages.length > 0) {
+          await saveDocPayload({
+            id: src.id,
+            body: src.body,
+            pages: src.pages,
+            pageCount: src.pageCount ?? src.pages.length,
+          }).catch(() => {});
+        }
+      }
+      updateDocs(() => hydrated);
       updateSaved(() => parsed.saved);
       setAnswer(null);
       setInspectionIndex(null);
@@ -806,7 +972,7 @@ export function ClarityLab() {
                     <button
                       type="button"
                       disabled={loading || includedDocs.length < 2}
-                      onClick={runComparison}
+                      onClick={() => runComparison()}
                       title={includedDocs.length < 2 ? 'Include at least 2 sources to compare' : undefined}
                     >
                       Compare sources
@@ -818,16 +984,16 @@ export function ClarityLab() {
                 </div>
               </form>
               <p id="cp-search-help" className="cp-search-help">
-                Search up to {CLARITY_MAX_SOURCES} text sources · Ctrl/⌘ + Enter to search. Evidence queries run
-                independently against included sources (no hidden chat memory).
+                Search up to {CLARITY_MAX_SOURCES} PDF, TXT, or Markdown sources · Ctrl/⌘ + Enter to search. Evidence
+                queries run independently against included sources (no hidden chat memory).
               </p>
               {!answer && !loading && (
                 <p className="cp-contextual-hint">
                   {docs.length === 0
-                    ? 'Start by adding a source with Add Sources + (paste notes or import TXT/MD), or load the fictional samples below.'
+                    ? 'Start by adding a source with Add Sources + (upload PDF, TXT, or MD, or paste notes), or load the fictional samples below.'
                     : includedDocs.length === 0
                       ? 'Include at least one source in Sources to enable search.'
-                      : 'Choose Search sources to retrieve matching passages. Click any citation badge to inspect the exact source text beside your answer.'}
+                      : 'Choose Search sources to retrieve matching passages. Click any citation badge to inspect the exact source text (and page number for PDFs) beside your answer.'}
                 </p>
               )}
 
@@ -1037,15 +1203,40 @@ export function ClarityLab() {
                                 Ask Follow-Up
                               </button>
                               {synthesisAvailable && answer.mode === 'evidence' && !answer.comparison && (
-                                <button onClick={() => void ask(undefined, 'ai', answeredQuestion)}>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmingAiSend(true)}
+                                >
                                   Generate AI synthesis
                                 </button>
                               )}
                             </div>
                           )}
-                          {synthesisAvailable && !noResults && answer.mode === 'evidence' && !answer.comparison && (
+                          {confirmingAiSend && synthesisAvailable && !noResults && answer.mode === 'evidence' && !answer.comparison && (
+                            <div className="cp-ai-consent" role="region" aria-label="Confirm sending excerpts to AI service">
+                              <strong>Send excerpts to Anthropic for synthesis?</strong>
+                              <p>
+                                This sends your question and the {Math.min(5, answer.evidence.length)} matching{' '}
+                                {answer.evidence.length === 1 ? 'excerpt' : 'excerpts'} below to Anthropic’s API. Your
+                                full documents stay in this browser.
+                              </p>
+                              <div className="cp-ai-consent-actions">
+                                <button
+                                  type="button"
+                                  className="cp-primary"
+                                  onClick={() => void ask(undefined, 'ai', answeredQuestion)}
+                                >
+                                  Send excerpts &amp; synthesize
+                                </button>
+                                <button type="button" onClick={() => setConfirmingAiSend(false)}>
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                          {synthesisAvailable && !confirmingAiSend && !noResults && answer.mode === 'evidence' && !answer.comparison && (
                             <p className="cp-search-help">
-                              Optional synthesis sends matching excerpts to Anthropic and generates a response. Verify
+                              Optional synthesis sends matching excerpts to Anthropic only after you confirm. Verify
                               its claims against the sources.
                             </p>
                           )}
@@ -1053,11 +1244,59 @@ export function ClarityLab() {
 
                         {answer.comparison ? (
                           <section className="cp-comparison" aria-labelledby="cp-compare-title">
-                            <h3 id="cp-compare-title">Evidence across included sources</h3>
+                            <h3 id="cp-compare-title">Compare passages side by side</h3>
                             <p className="cp-compare-note">
                               Term overlap is computed directly from matched excerpts — verify agreements and
                               contradictions in the quoted passages below.
                             </p>
+                            {includedDocs.length >= 2 && (
+                              <div className="cp-compare-pickers">
+                                <label>
+                                  <span>Source A</span>
+                                  <select
+                                    value={compareA}
+                                    onChange={(e) => {
+                                      const nextA = e.target.value;
+                                      const nextB =
+                                        compareB === nextA
+                                          ? includedDocs.find((d) => d.id !== nextA)?.id || compareB
+                                          : compareB;
+                                      setCompareA(nextA);
+                                      setCompareB(nextB);
+                                      runComparison([nextA, nextB]);
+                                    }}
+                                  >
+                                    {includedDocs.map((d) => (
+                                      <option key={d.id} value={d.id}>
+                                        [{d.id}] {d.title}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label>
+                                  <span>Source B</span>
+                                  <select
+                                    value={compareB}
+                                    onChange={(e) => {
+                                      const nextB = e.target.value;
+                                      const nextA =
+                                        compareA === nextB
+                                          ? includedDocs.find((d) => d.id !== nextB)?.id || compareA
+                                          : compareA;
+                                      setCompareA(nextA);
+                                      setCompareB(nextB);
+                                      runComparison([nextA, nextB]);
+                                    }}
+                                  >
+                                    {includedDocs.map((d) => (
+                                      <option key={d.id} value={d.id}>
+                                        [{d.id}] {d.title}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              </div>
+                            )}
                             {(answer.comparison.sharedTerms.length > 0 ||
                               answer.comparison.missingSources.length > 0) && (
                               <div className="cp-compare-summary">
@@ -1104,7 +1343,8 @@ export function ClarityLab() {
                                             aria-controls={inspectorId}
                                             aria-expanded={inspectionIndex === idx && !!inspectedEvidence}
                                           >
-                                            [{ev.sourceId}] Inspect passage ↗
+                                            [{ev.sourceId}
+                                            {typeof ev.page === 'number' ? ` · p. ${ev.page}` : ''}] Inspect passage ↗
                                           </button>
                                         </div>
                                       );
@@ -1141,9 +1381,12 @@ export function ClarityLab() {
                                   <div>
                                     <strong>{ev.title}</strong>
                                     <span>
+                                      {typeof ev.page === 'number' ? `Page ${ev.page} · ` : ''}
                                       {docs.some((doc) => doc.id === ev.sourceId && isExample(doc))
                                         ? 'Fictional sample'
-                                        : 'Your document'}
+                                        : docs.some((doc) => doc.id === ev.sourceId && doc.kind === 'pdf')
+                                          ? 'Your PDF'
+                                          : 'Your document'}
                                     </span>
                                   </div>
                                   <blockquote className="cp-quoted-answer">“{ev.quote}”</blockquote>
@@ -1152,9 +1395,10 @@ export function ClarityLab() {
                                     onClick={(event) => inspectSource(ev.sourceId, event.currentTarget, index)}
                                     aria-controls={inspectorId}
                                     aria-expanded={inspectionIndex === index && !!inspectedEvidence}
-                                    aria-label={`Inspect supporting source ${ev.sourceId}`}
+                                    aria-label={`Inspect supporting source ${ev.sourceId}${typeof ev.page === 'number' ? ` page ${ev.page}` : ''}`}
                                   >
-                                    [{ev.sourceId}] Read original source ↗
+                                    [{ev.sourceId}
+                                    {typeof ev.page === 'number' ? ` · p. ${ev.page}` : ''}] Read original source ↗
                                   </button>
                                 </article>
                               ))}
@@ -1203,9 +1447,9 @@ export function ClarityLab() {
                     Import file
                     <input
                       type="file"
-                      accept=".txt,.md,.csv,.json,text/plain"
+                      accept=".pdf,.txt,.md,.csv,.json,application/pdf,text/plain,text/markdown"
                       multiple
-                      disabled={loading}
+                      disabled={loading || !!importProgress}
                       onChange={importFiles}
                     />
                   </label>
@@ -1215,9 +1459,26 @@ export function ClarityLab() {
                 </div>
               </div>
               <p className="cp-section-lead">
-                Up to {CLARITY_MAX_SOURCES} TXT, MD, CSV, or JSON sources ({CLARITY_MAX_CHARS.toLocaleString()} chars
-                each). Paste text manually from PDFs — scanned PDFs and OCR are not supported.
+                Up to {CLARITY_MAX_SOURCES} PDF (text-based, max 10 MB), TXT, MD, CSV, or JSON sources (
+                {CLARITY_MAX_CHARS.toLocaleString()} chars each). All files are processed and stored locally in this
+                browser — scanned PDFs and OCR are not supported.
               </p>
+
+              <div
+                className={`cp-dropzone ${dragActive ? 'is-active' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={handleFileDrop}
+              >
+                <span>
+                  {importProgress
+                    ? importProgress
+                    : 'Drag and drop PDF, TXT, or Markdown files here — processed and stored in your browser.'}
+                </span>
+              </div>
 
               {adding && (
                 <form
@@ -1308,8 +1569,15 @@ export function ClarityLab() {
                               <span>Include in search</span>
                             </label>
                             <span className="cp-source-meta">
-                              [{doc.id}] · {isExample(doc) ? 'Sample' : doc.kind === 'file' ? 'File' : 'Pasted'} ·{' '}
-                              {formatLength(doc.body)}
+                              [{doc.id}] ·{' '}
+                              {isExample(doc)
+                                ? 'Fictional sample'
+                                : doc.kind === 'pdf'
+                                  ? `PDF · ${doc.pageCount ?? doc.pages?.length ?? 1} ${(doc.pageCount ?? doc.pages?.length ?? 1) === 1 ? 'page' : 'pages'}`
+                                  : doc.kind === 'file'
+                                    ? 'File'
+                                    : 'Pasted'}{' '}
+                              · {formatLength(doc.body)}
                               {doc.importedAt ? ` · ${doc.importedAt}` : ''}
                             </span>
                           </div>
@@ -1565,13 +1833,13 @@ export function ClarityLab() {
                 Paste source
               </button>
               <label className="cp-upload">
-                Import text
+                Import file
                 <input
                   id={sourceInputId}
                   type="file"
-                  accept=".txt,.md,.csv,.json,text/plain"
+                  accept=".pdf,.txt,.md,.csv,.json,application/pdf,text/plain,text/markdown"
                   multiple
-                  disabled={loading}
+                  disabled={loading || !!importProgress}
                   onChange={importFiles}
                 />
               </label>
@@ -1674,11 +1942,12 @@ export function ClarityLab() {
             <details className="cp-privacy">
               <summary>Privacy &amp; source limits</summary>
               <p>
-                Up to {CLARITY_MAX_SOURCES} TXT, MD, CSV or JSON documents, {CLARITY_MAX_CHARS.toLocaleString()} chars
-                each. Paste text from PDFs (scanned PDFs and OCR are not supported). Sources and saved answers stay in
-                this browser. Questions and included sources are sent to this site’s server for text retrieval.
-                Matching excerpts are sent to Anthropic only when you explicitly choose AI synthesis, if it is
-                available. Evidence search does not use a model. Sample sources are fictional.
+                Up to {CLARITY_MAX_SOURCES} PDF (text-based, max 10 MB), TXT, MD, CSV, or JSON documents,{' '}
+                {CLARITY_MAX_CHARS.toLocaleString()} chars each. PDFs are parsed locally in your browser (scanned PDFs
+                and OCR are not supported). Sources and saved answers stay in this browser. Questions and included
+                sources are sent to this site’s server for text retrieval. Matching excerpts are sent to Anthropic only
+                after you explicitly confirm AI synthesis, if it is available. Evidence search does not use a model.
+                Sample sources are fictional.
               </p>
             </details>
           </aside>

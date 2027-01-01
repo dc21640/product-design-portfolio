@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Evidence, ResearchSource } from '@/lib/clarity-engine';
 import { findPassageRange } from '@/lib/clarity-passages';
 
@@ -34,7 +34,26 @@ export function CitationInspector({
   onNavigate,
 }: Props) {
   const panelRef = useRef<HTMLElement>(null);
-  const range = source ? findPassageRange(source.body, evidence.quote) : null;
+  const markRef = useRef<HTMLElement>(null);
+  const hasPdfPages = Boolean(source?.pages && source.pages.length > 0);
+  const citedPageNum = typeof evidence.page === 'number' && evidence.page >= 1 ? evidence.page : undefined;
+  const totalPages = source?.pageCount ?? source?.pages?.length ?? 0;
+
+  const [viewedPage, setViewedPage] = useState<number>(citedPageNum ?? 1);
+
+  useEffect(() => {
+    setViewedPage(citedPageNum ?? source?.pages?.[0]?.page ?? 1);
+  }, [evidence.sourceId, citedPageNum, index, source?.pages]);
+
+  const activePdfPage = hasPdfPages
+    ? source?.pages?.find((p) => p.page === viewedPage) ?? source?.pages?.find((p) => p.page === citedPageNum)
+    : undefined;
+  const activePdfRange =
+    activePdfPage && (!citedPageNum || activePdfPage.page === citedPageNum)
+      ? findPassageRange(activePdfPage.text, evidence.quote)
+      : null;
+
+  const range = !hasPdfPages && source ? findPassageRange(source.body, evidence.quote) : null;
 
   useEffect(() => {
     const panel = panelRef.current;
@@ -43,7 +62,10 @@ export function CitationInspector({
       block: window.matchMedia('(max-width: 900px)').matches ? 'start' : 'nearest',
       behavior: 'instant',
     });
-  }, [focusRequest]);
+    if (hasPdfPages && markRef.current) {
+      markRef.current.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }, [focusRequest, hasPdfPages, activePdfPage?.page]);
 
   // Inline region (not a modal): readers can stay anchored to the response.
   return (
@@ -56,13 +78,16 @@ export function CitationInspector({
       </header>
       <h3 id={`${id}-title`}>{source?.title ?? evidence.title}</h3>
       <p className="cp-inspector-source">
-        Source [{evidence.sourceId}] ·{' '}
+        Source [{evidence.sourceId}]
+        {citedPageNum ? ` · Page ${citedPageNum}${totalPages ? ` of ${totalPages}` : ''}` : ''} ·{' '}
         {fictional
           ? 'Fictional sample document — not actual research.'
           : source
             ? staleRevision
               ? 'Your document (edited after retrieval)'
-              : 'Your document'
+              : source.kind === 'pdf'
+                ? 'Your PDF (stored locally in this browser)'
+                : 'Your document'
             : 'Saved source excerpt (source removed)'}
       </p>
       <div className="cp-inspector-context">
@@ -100,12 +125,58 @@ export function CitationInspector({
         </nav>
       )}
       <section className="cp-matched-excerpt" aria-labelledby={`${id}-passage`}>
-        <h4 id={`${id}-passage`}>Supporting passage</h4>
+        <h4 id={`${id}-passage`}>
+          Supporting passage
+          {citedPageNum ? ` · p. ${citedPageNum}` : ''}
+        </h4>
         <blockquote>
           <mark>{evidence.quote}</mark>
         </blockquote>
       </section>
-      {source && range ? (
+      {hasPdfPages && activePdfPage ? (
+        <section className="cp-pdf-page-viewer" aria-label="PDF page context">
+          <div className="cp-pdf-page-bar">
+            <strong>
+              Page {activePdfPage.page}
+              {totalPages ? ` of ${totalPages}` : ''}
+            </strong>
+            <div className="cp-pdf-page-controls">
+              <button
+                type="button"
+                disabled={activePdfPage.page <= 1}
+                onClick={() => setViewedPage((p) => Math.max(1, p - 1))}
+              >
+                Prev page
+              </button>
+              {citedPageNum && activePdfPage.page !== citedPageNum && (
+                <button type="button" onClick={() => setViewedPage(citedPageNum)}>
+                  Jump to p. {citedPageNum}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={totalPages > 0 && activePdfPage.page >= totalPages}
+                onClick={() => setViewedPage((p) => (totalPages ? Math.min(totalPages, p + 1) : p + 1))}
+              >
+                Next page
+              </button>
+            </div>
+          </div>
+          <div className="cp-pdf-page-text">
+            {activePdfRange ? (
+              <p>
+                {activePdfPage.text.slice(0, activePdfRange.start)}
+                <mark ref={markRef}>{activePdfPage.text.slice(activePdfRange.start, activePdfRange.end)}</mark>
+                {activePdfPage.text.slice(activePdfRange.end)}
+              </p>
+            ) : activePdfPage.text ? (
+              <p>{activePdfPage.text}</p>
+            ) : (
+              <p className="cp-inspector-unavailable">No extracted text on page {activePdfPage.page}.</p>
+            )}
+          </div>
+        </section>
+      ) : source && range ? (
         <details className="cp-full-source" key={`${evidence.sourceId}-${index}`}>
           <summary>Read full source text</summary>
           <p>

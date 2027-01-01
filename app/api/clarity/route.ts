@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { retrieve, type ResearchSource } from '@/lib/clarity-engine';
-import { CLARITY_MAX_CHARS, CLARITY_MAX_SOURCES } from '@/lib/clarity-export';
+import { retrieve, type ResearchSource, type SourcePage } from '@/lib/clarity-engine';
+import { CLARITY_MAX_CHARS, CLARITY_MAX_PDF_PAGES, CLARITY_MAX_SOURCES } from '@/lib/clarity-export';
 
 export const runtime = 'nodejs';
 
@@ -55,7 +55,34 @@ export async function POST(req: Request) {
     ) {
       return jsonError(`Sources need a title and 30–${CLARITY_MAX_CHARS.toLocaleString()} characters of text.`);
     }
-    sources.push({ id: v.id, title: v.title.trim(), body: v.body.trim() });
+    let pages: SourcePage[] | undefined;
+    if (Array.isArray(v.pages)) {
+      if (v.pages.length > CLARITY_MAX_PDF_PAGES) {
+        return jsonError(`PDF sources can have at most ${CLARITY_MAX_PDF_PAGES} pages.`);
+      }
+      pages = [];
+      let pageChars = 0;
+      for (const rawPage of v.pages) {
+        if (!rawPage || typeof rawPage !== 'object') return jsonError('Invalid source page.');
+        const p = rawPage as Record<string, unknown>;
+        if (
+          typeof p.page !== 'number' ||
+          !Number.isInteger(p.page) ||
+          p.page < 1 ||
+          p.page > CLARITY_MAX_PDF_PAGES ||
+          typeof p.text !== 'string'
+        ) {
+          return jsonError('Invalid source page data.');
+        }
+        pageChars += p.text.length;
+        if (pageChars > CLARITY_MAX_CHARS) {
+          return jsonError(`Sources need at most ${CLARITY_MAX_CHARS.toLocaleString()} characters of text.`);
+        }
+        pages.push({ page: p.page, text: p.text });
+      }
+      if (!pages.length) pages = undefined;
+    }
+    sources.push({ id: v.id, title: v.title.trim(), body: v.body.trim(), pages });
   }
   if (new Set(sources.map((s) => s.id)).size !== sources.length) {
     return jsonError('Each source needs a unique ID.');

@@ -7,18 +7,28 @@ export const CANVAS_PAD = 16;
 
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
+export function normalizeRotation(deg?: number): number {
+  if (!Number.isFinite(deg)) return 0;
+  let n = Math.round(((deg ?? 0) % 360) * 10) / 10;
+  if (n > 180) n -= 360;
+  if (n <= -180) n += 360;
+  return Object.is(n, -0) ? 0 : n;
+}
+
 export function itemBox(item: BoardItem): { w: number; h: number } {
-  const w = item.width ?? 220;
-  const h = item.kind === 'note' ? (item.height ?? 180) : Math.round(w * 1.2);
+  const w = Number.isFinite(item.width) ? Math.max(56, item.width!) : 220;
+  const h = item.kind === 'note' ? (Number.isFinite(item.height) ? Math.max(56, item.height!) : 180) : Math.round(w * 1.2);
   return { w, h };
 }
 
 export function clampBoardItem(item: BoardItem): BoardItem {
   const { w, h } = itemBox(item);
+  const rotation = item.rotation ? normalizeRotation(item.rotation) : undefined;
   return {
     ...item,
     width: w,
     ...(item.kind === 'note' ? { height: h } : {}),
+    ...(rotation ? { rotation } : { rotation: 0 }),
     x: clamp(Number.isFinite(item.x) ? item.x : 40, CANVAS_PAD, Math.max(CANVAS_PAD, CANVAS_WIDTH - CANVAS_PAD - w)),
     y: clamp(Number.isFinite(item.y) ? item.y : 40, CANVAS_PAD, Math.max(CANVAS_PAD, CANVAS_HEIGHT - CANVAS_PAD - h)),
   };
@@ -54,7 +64,14 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function putAsset(id: string, dataUrl: string): Promise<boolean> {
+export function isQuotaError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const name = 'name' in err ? String((err as { name: string }).name) : '';
+  const msg = 'message' in err ? String((err as { message: string }).message) : '';
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || /quota/i.test(msg);
+}
+
+export async function putAssetDetailed(id: string, dataUrl: string): Promise<{ ok: boolean; quotaExceeded: boolean }> {
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
@@ -62,12 +79,18 @@ export async function putAsset(id: string, dataUrl: string): Promise<boolean> {
       tx.objectStore(STORE_NAME).put(dataUrl, id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Storage write aborted'));
     });
     db.close();
-    return true;
-  } catch {
-    return false;
+    return { ok: true, quotaExceeded: false };
+  } catch (err) {
+    return { ok: false, quotaExceeded: isQuotaError(err) };
   }
+}
+
+export async function putAsset(id: string, dataUrl: string): Promise<boolean> {
+  const result = await putAssetDetailed(id, dataUrl);
+  return result.ok;
 }
 
 export async function getAsset(id: string): Promise<string | null> {

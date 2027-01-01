@@ -4,6 +4,8 @@ import Image from 'next/image';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BoardItem, MuseBoard, seedBoards, seedVisuals, archivedVisuals, Visual } from '@/lib/creative-data';
 import { makeBoardPng, parseMuseBoardImport } from '@/lib/muse-export';
+import { applyAutoLayout, type AutoLayoutKind } from '@/lib/muse-layouts';
+import { extractPaletteFromSources, type PaletteSwatch } from '@/lib/muse-palette';
 import {
   CANVAS_HEIGHT,
   CANVAS_PAD,
@@ -13,8 +15,11 @@ import {
   clampBoardItem,
   deleteAsset,
   getAsset,
+  isQuotaError,
   itemBox,
+  normalizeRotation,
   putAsset,
+  putAssetDetailed,
   stripUploadData,
 } from '@/lib/muse-storage';
 
@@ -30,14 +35,20 @@ type Dialog =
 type Toast = { message: string; actionLabel?: string; onAction?: () => void; tone?: 'info' | 'error' } | null;
 type GuideLine = { axis: 'x' | 'y'; pos: number };
 type DragState = {
-  mode: 'move' | 'resize';
+  mode: 'move' | 'resize' | 'rotate';
   id: string;
+  targetIds: string[];
   startX: number;
   startY: number;
   originX: number;
   originY: number;
   originW: number;
   originH: number;
+  originRot: number;
+  centerClientX: number;
+  centerClientY: number;
+  startAngle: number;
+  origins: Record<string, { x: number; y: number }>;
   snapshot: MuseBoard[];
   moved: boolean;
 };
@@ -45,6 +56,7 @@ type DragState = {
 const KEY = 'muse-studio-v1';
 const HISTORY_LIMIT = 40;
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+const MAX_BATCH_UPLOAD = 60;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const categories = ['All', 'Photography', 'Typography', 'Textures', 'Form'] as const;
 const LEGACY_HIDDEN = new Set(['photo-astronaut', 'photo-rocket', 'photo-cat', 'photo-hubble']);
@@ -173,7 +185,14 @@ export function MuseApp() {
   const [guides, setGuides] = useState<GuideLine[]>([]);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [boardId, setBoardId] = useState(seedBoards[0].id);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selected = selectedIds.at(-1) ?? null;
+  const setSelected = useCallback((id: string | null) => {
+    setSelectedIds(id ? [id] : []);
+  }, []);
+  const [palette, setPalette] = useState<PaletteSwatch[]>([]);
+  const [copiedHex, setCopiedHex] = useState<string | null>(null);
+  const [importProgress, setImportProgress] = useState('');
   const [category, setCategory] = useState<string>('All');
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -234,10 +253,14 @@ export function MuseApp() {
       const current = boardsRef.current;
       boardsRef.current = prev;
       rawSetBoards(prev);
-      setSelected(null);
+      setSelectedIds((ids) => {
+        const active = prev.find((b) => b.id === boardId) ?? prev[0];
+        const valid = new Set(active?.items.map((it) => it.id) ?? []);
+        return ids.filter((id) => valid.has(id));
+      });
       return { past: h.past.slice(0, -1), future: [current, ...h.future.slice(0, HISTORY_LIMIT - 1)] };
     });
-  }, []);
+  }, [boardId]);
 
   const redo = useCallback(() => {
     noteTypingRef.current = null;
@@ -247,10 +270,14 @@ export function MuseApp() {
       const current = boardsRef.current;
       boardsRef.current = next;
       rawSetBoards(next);
-      setSelected(null);
+      setSelectedIds((ids) => {
+        const active = next.find((b) => b.id === boardId) ?? next[0];
+        const valid = new Set(active?.items.map((it) => it.id) ?? []);
+        return ids.filter((id) => valid.has(id));
+      });
       return { past: [...h.past.slice(-(HISTORY_LIMIT - 1)), current], future: h.future.slice(1) };
     });
-  }, []);
+  }, [boardId]);
 
   const fitCanvas = useCallback(() => {
     const width = scroller.current?.clientWidth ?? CANVAS_WIDTH;
@@ -331,9 +358,14 @@ export function MuseApp() {
       const lightweightVisuals = stripUploadData(visuals);
       localStorage.setItem(KEY, JSON.stringify({ visuals: lightweightVisuals, boards, boardId }));
       setSaveState('saved');
-    } catch {
+    } catch (err) {
       setSaveState('error');
-      notify('Unable to save — browser storage is full. Export your board data to keep changes.', { tone: 'error' });
+      notify(
+        isQuotaError(err)
+          ? 'Browser storage is full — could not save changes. Remove large uploads or export board JSON.'
+          : 'Unable to save — browser storage is unavailable. Export your board data to keep changes.',
+        { tone: 'error' }
+      );
     }
   }, [visuals, boards, boardId, ready, notify]);
 
@@ -370,7 +402,46 @@ export function MuseApp() {
     };
   }, []);
 
-  // Global Studio keyboard shortcuts (Undo/Redo/Escape — never hijacks typing in fields!)
+  // Extract dominant color palette from the active board's images (client-side only)
+  const boardVisualSrcKey = useMemo(() => {
+    if (!board) return '';
+    return board.items
+      .filter((i): i is Extract<BoardItem, { kind: 'visual' }> => i.kind === 'visual')
+      .map((i) => visuals.find((v) => v.id === i.visualId)?.src ?? '')
+      .filter(Boolean)
+      .join('|');
+  }, [board, visuals]);
+
+  useEffect(() => {
+    if (view !== 'studio' || !boardVisualSrcKey) {
+      if (!boardVisualSrcKey) setPalette([]);
+      return;
+    }
+    let active = true;
+    const sources = boardVisualSrcKey.split('|');
+    const timer = setTimeout(() => {
+      void extractPaletteFromSources(sources, 6).then((swatches) => {
+        if (active) setPalette(swatches);
+      });
+    }, 120);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [view, boardVisualSrcKey]);
+
+  const copySwatchHex = async (hex: string) => {
+    try {
+      await navigator.clipboard.writeText(hex);
+      setCopiedHex(hex);
+      notify(`Copied ${hex} to clipboard.`);
+      setTimeout(() => setCopiedHex((curr) => (curr === hex ? null : curr)), 1600);
+    } catch {
+      notify(`Hex color: ${hex} (clipboard unavailable in this browser).`, { tone: 'error' });
+    }
+  };
+
+  // Global Studio keyboard shortcuts (Undo/Redo/Select-All/Escape — never hijacks typing in fields!)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (dialog) return;
@@ -390,14 +461,18 @@ export function MuseApp() {
         } else if ((mod && e.key.toLowerCase() === 'z' && e.shiftKey) || (mod && e.key.toLowerCase() === 'y')) {
           e.preventDefault();
           redo();
-        } else if (e.key === 'Escape' && selected) {
-          setSelected(null);
+        } else if (mod && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          const currentBoard = boardsRef.current.find((b) => b.id === boardId) ?? boardsRef.current[0];
+          if (currentBoard) setSelectedIds(currentBoard.items.map((it) => it.id));
+        } else if (e.key === 'Escape' && selectedIds.length) {
+          setSelectedIds([]);
         }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, view, selected, undo, redo]);
+  }, [dialog, view, selectedIds, boardId, undo, redo]);
 
   // Dialog focus trap & Escape handler
   useEffect(() => {
@@ -558,7 +633,7 @@ export function MuseApp() {
               ...b,
               items: b.items.map((it) => {
                 if (it.id !== selected) return it;
-                const safeW = clamp(width, it.kind === 'note' ? 160 : 120, it.kind === 'note' ? 380 : 320);
+                const safeW = clamp(width, it.kind === 'note' ? 120 : 58, it.kind === 'note' ? 380 : 340);
                 return clampBoardItem({ ...it, width: safeW });
               }),
             })
@@ -566,22 +641,86 @@ export function MuseApp() {
     );
   };
 
-  const reorderItem = (direction: 'forward' | 'backward') => {
-    if (!selectedItem || !board) return;
-    const idx = board.items.findIndex((i) => i.id === selectedItem.id);
-    if (idx < 0) return;
-    const nextIdx = direction === 'forward' ? Math.min(board.items.length - 1, idx + 1) : Math.max(0, idx - 1);
-    if (nextIdx === idx) return;
+  const rotateItem = (deg: number, targetId = selected, record = true) => {
+    if (!targetId) return;
+    const nextRot = normalizeRotation(deg);
+    setBoards(
+      (prev) =>
+        prev.map((b) =>
+          b.id !== boardId
+            ? b
+            : {
+                ...(record ? touchBoard(b) : b),
+                items: b.items.map((it) => (it.id === targetId ? { ...it, rotation: nextRot } : it)),
+              }
+        ),
+      record
+    );
+  };
+
+  const runAutoLayout = (kind: AutoLayoutKind) => {
+    if (!board || !board.items.length) return;
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.id !== boardId ? b : touchBoard({ ...b, items: applyAutoLayout(kind, b.items) })
+      )
+    );
+    const label = kind === 'grid' ? 'Grid' : kind === 'editorial' ? 'Editorial' : 'Collage';
+    notify(`Applied ${label} layout. Press Ctrl/⌘+Z to undo.`);
+  };
+
+  const reorderItem = (direction: 'forward' | 'backward' | 'front' | 'back') => {
+    if (!selectedIds.length || !board) return;
+    const idSet = new Set(selectedIds);
     setBoards((prev) =>
       prev.map((b) => {
         if (b.id !== boardId) return b;
         const copy = [...b.items];
-        const [moved] = copy.splice(idx, 1);
-        copy.splice(nextIdx, 0, moved);
+        if (direction === 'front') {
+          const rest = copy.filter((i) => !idSet.has(i.id));
+          const picked = copy.filter((i) => idSet.has(i.id));
+          return touchBoard({ ...b, items: [...rest, ...picked] });
+        }
+        if (direction === 'back') {
+          const picked = copy.filter((i) => idSet.has(i.id));
+          const rest = copy.filter((i) => !idSet.has(i.id));
+          return touchBoard({ ...b, items: [...picked, ...rest] });
+        }
+        if (direction === 'forward') {
+          for (let i = copy.length - 2; i >= 0; i -= 1) {
+            if (idSet.has(copy[i].id) && !idSet.has(copy[i + 1].id)) {
+              [copy[i], copy[i + 1]] = [copy[i + 1], copy[i]];
+            }
+          }
+          return touchBoard({ ...b, items: copy });
+        }
+        for (let i = 1; i < copy.length; i += 1) {
+          if (idSet.has(copy[i].id) && !idSet.has(copy[i - 1].id)) {
+            [copy[i], copy[i - 1]] = [copy[i - 1], copy[i]];
+          }
+        }
         return touchBoard({ ...b, items: copy });
       })
     );
-    notify(direction === 'forward' ? 'Moved forward.' : 'Moved backward.');
+    const msg =
+      direction === 'front'
+        ? 'Brought to front.'
+        : direction === 'back'
+          ? 'Sent to back.'
+          : direction === 'forward'
+            ? 'Moved forward.'
+            : 'Moved backward.';
+    notify(msg);
+  };
+
+  const removeSelected = () => {
+    if (!selectedIds.length) return;
+    const idSet = new Set(selectedIds);
+    setBoards((prev) =>
+      prev.map((b) => (b.id !== boardId ? b : touchBoard({ ...b, items: b.items.filter((i) => !idSet.has(i.id)) })))
+    );
+    notify(idSet.size > 1 ? `Removed ${idSet.size} items from this board.` : 'Removed from this board.');
+    setSelectedIds([]);
   };
 
   const moveToBoard = (target: string) => {
@@ -718,14 +857,7 @@ export function MuseApp() {
     notify(`Removed "${visual.title}".`);
   };
 
-  const removeItem = () => {
-    if (!selected) return;
-    setBoards((prev) =>
-      prev.map((b) => (b.id !== boardId ? b : touchBoard({ ...b, items: b.items.filter((i) => i.id !== selected) })))
-    );
-    setSelected(null);
-    notify('Removed from this board.');
-  };
+  const removeItem = () => removeSelected();
 
   const addNote = () => {
     if (!noteText.trim()) return;
@@ -837,73 +969,200 @@ export function MuseApp() {
     }
   };
 
-  const handleUploadFiles = async (fileList: FileList | File[] | null) => {
-    if (!fileList?.length) return;
-    const all = Array.from(fileList);
-    const valid = all.filter((f) => ALLOWED_MIME.has(f.type)).slice(0, 6);
-    if (!valid.length) {
-      notify('Unsupported file type. Import JPEG, PNG, WebP, or GIF images.', { tone: 'error' });
-      if (uploadRef.current) uploadRef.current.value = '';
-      return;
-    }
-    if (valid.some((f) => f.size > MAX_UPLOAD_BYTES)) {
-      notify('Please choose images smaller than 12 MB each.', { tone: 'error' });
-      if (uploadRef.current) uploadRef.current.value = '';
-      return;
-    }
-    try {
-      setImporting(true);
-      const imported: Visual[] = [];
-      let idbUsed = true;
-      for (const file of valid) {
-        const { dataUrl, width, height } = await optimizedDataURL(file);
-        const id = token();
-        const stored = await putAsset(id, dataUrl);
-        if (!stored) idbUsed = false;
-        imported.push({
-          id,
-          title: file.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ').slice(0, 55) || 'Personal image',
-          src: dataUrl,
-          width,
-          height,
-          category: 'Photography',
-          tags: ['my upload'],
-          origin: 'upload',
-          credit: idbUsed
-            ? 'Personal import · optimized locally (max 1000px JPEG)'
-            : 'Personal import · stored in browser session',
-        });
+  const handleUploadFiles = useCallback(
+    async (fileList: FileList | File[] | null, options?: { placeOnBoard?: boolean; dropX?: number; dropY?: number }) => {
+      if (!fileList?.length) return;
+      const all = Array.from(fileList);
+      const unsupported = all.filter((f) => !ALLOWED_MIME.has(f.type));
+      const typed = all.filter((f) => ALLOWED_MIME.has(f.type));
+      const oversized = typed.filter((f) => f.size > MAX_UPLOAD_BYTES);
+      const valid = typed.filter((f) => f.size <= MAX_UPLOAD_BYTES).slice(0, MAX_BATCH_UPLOAD);
+
+      if (!valid.length) {
+        const msgParts: string[] = [];
+        if (unsupported.length) {
+          const names = unsupported.slice(0, 3).map((f) => `"${f.name}"`).join(', ');
+          msgParts.push(`Unsupported file type (${names}). Use JPEG, PNG, WebP, or GIF images.`);
+        }
+        if (oversized.length) {
+          msgParts.push(`${plural(oversized.length, 'image')} exceeded the 12 MB limit.`);
+        }
+        notify(msgParts.join(' ') || 'Unsupported file type. Import JPEG, PNG, WebP, or GIF images.', { tone: 'error' });
+        if (uploadRef.current) uploadRef.current.value = '';
+        return;
       }
-      setVisuals((prev) => [...imported, ...prev]);
-      setCategory('All');
-      setSearch('');
-      go('discover');
-      const rejected = all.length - valid.length;
-      const suffix = rejected > 0 ? ` (${rejected} unsupported or extra file${rejected > 1 ? 's' : ''} skipped)` : '';
-      notify(`Added ${plural(imported.length, 'image')} to your private library.${suffix}`);
-    } catch {
-      notify('Those images could not be read. Try another JPEG, PNG, or WebP file.', { tone: 'error' });
-    } finally {
-      setImporting(false);
-      if (uploadRef.current) uploadRef.current.value = '';
-    }
-  };
+
+      try {
+        setImporting(true);
+        setImportProgress(`Adding 0 of ${valid.length}…`);
+        const imported: Visual[] = [];
+        let quotaHit = false;
+        let idbUsed = true;
+        let failedCount = 0;
+
+        for (let idx = 0; idx < valid.length; idx += 1) {
+          const file = valid[idx];
+          setImportProgress(`Adding ${idx + 1} of ${valid.length}…`);
+          try {
+            const { dataUrl, width, height } = await optimizedDataURL(file);
+            const id = token();
+            const stored = await putAssetDetailed(id, dataUrl);
+            if (!stored.ok) {
+              if (stored.quotaExceeded) {
+                quotaHit = true;
+                break;
+              }
+              idbUsed = false;
+            }
+            imported.push({
+              id,
+              title: file.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ').slice(0, 55) || 'Pasted image',
+              src: dataUrl,
+              width,
+              height,
+              category: 'Photography',
+              tags: ['my upload'],
+              origin: 'upload',
+              credit: idbUsed
+                ? 'Personal import · optimized locally (max 1000px JPEG)'
+                : 'Personal import · stored in browser session',
+            });
+          } catch {
+            failedCount += 1;
+          }
+        }
+
+        if (quotaHit) {
+          setSaveState('error');
+          notify(
+            `Browser storage is full — stopped after ${plural(imported.length, 'image')}. Delete unused uploads or export board JSON.`,
+            { tone: 'error' }
+          );
+        }
+
+        if (imported.length) {
+          setVisuals((prev) => [...imported, ...prev]);
+          if (options?.placeOnBoard) {
+            const baseX = options.dropX ?? 80;
+            const baseY = options.dropY ?? 80;
+            const targetBoardId = boardId;
+            const newItems: BoardItem[] = imported.map((v, i) =>
+              clampBoardItem({
+                id: token(),
+                kind: 'visual',
+                visualId: v.id,
+                x: baseX + (i % 6) * 28,
+                y: baseY + Math.floor(i / 6) * 28,
+                width: imported.length > 15 ? 110 : 200,
+              })
+            );
+            setBoards((prev) =>
+              prev.map((b) =>
+                b.id !== targetBoardId ? b : touchBoard({ ...b, items: [...b.items, ...newItems] })
+              )
+            );
+            setSelectedIds(newItems.map((it) => it.id));
+          } else {
+            setCategory('All');
+            setSearch('');
+            go('discover');
+          }
+
+          if (!quotaHit) {
+            const notes: string[] = [];
+            if (unsupported.length) notes.push(`${unsupported.length} unsupported skipped`);
+            if (oversized.length) notes.push(`${oversized.length} over 12 MB skipped`);
+            if (failedCount) notes.push(`${failedCount} unreadable skipped`);
+            const extra = typed.length > MAX_BATCH_UPLOAD ? `; capped at ${MAX_BATCH_UPLOAD} per batch` : '';
+            const suffix = notes.length || extra ? ` (${notes.join(', ')}${extra})` : '';
+            notify(
+              options?.placeOnBoard
+                ? `Added ${plural(imported.length, 'image')} to this board.${suffix}`
+                : `Added ${plural(imported.length, 'image')} to your private library.${suffix}`
+            );
+          }
+        } else if (!quotaHit) {
+          notify('Those images could not be read. Try another JPEG, PNG, WebP, or GIF file.', { tone: 'error' });
+        }
+      } finally {
+        setImporting(false);
+        setImportProgress('');
+        if (uploadRef.current) uploadRef.current.value = '';
+      }
+    },
+    [boardId, notify, setBoards]
+  );
+
+  // Support Ctrl/⌘+V paste of one or multiple images anywhere in Discover or Studio
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (dialog || view === 'boards') return;
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+      if (typing) return;
+      const items = Array.from(e.clipboardData?.items ?? []);
+      const files = items
+        .filter((it) => it.kind === 'file' && ALLOWED_MIME.has(it.type))
+        .map((it) => it.getAsFile())
+        .filter((f): f is File => !!f);
+      if (!files.length) return;
+      e.preventDefault();
+      void handleUploadFiles(files, { placeOnBoard: view === 'studio' });
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [dialog, view, handleUploadFiles]);
 
   const handleItemPointerDown = (e: React.PointerEvent<HTMLDivElement>, it: BoardItem) => {
     if (e.button !== 0 || panning) return;
-    if ((e.target as HTMLElement).closest('.muse-resize-handle')) return;
+    if ((e.target as HTMLElement).closest('.muse-resize-handle, .muse-rotate-handle')) return;
     const { w, h } = itemBox(it);
-    setSelected(it.id);
+
+    let nextSelected: string[];
+    if (e.shiftKey || e.metaKey || e.ctrlKey) {
+      nextSelected = selectedIds.includes(it.id)
+        ? selectedIds.filter((id) => id !== it.id)
+        : [...selectedIds, it.id];
+      if (!nextSelected.length) {
+        setSelectedIds([]);
+        return;
+      }
+      setSelectedIds(nextSelected);
+    } else if (selectedIds.includes(it.id) && selectedIds.length > 1) {
+      nextSelected = selectedIds;
+    } else {
+      nextSelected = [it.id];
+      setSelectedIds(nextSelected);
+    }
+
+    const currentItems = boardsRef.current.find((b) => b.id === boardId)?.items ?? [];
+    const origins: Record<string, { x: number; y: number }> = {};
+    for (const item of currentItems) {
+      if (nextSelected.includes(item.id)) {
+        origins[item.id] = { x: item.x, y: item.y };
+      }
+    }
+
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragState({
       mode: 'move',
       id: it.id,
+      targetIds: nextSelected,
       startX: e.clientX,
       startY: e.clientY,
       originX: it.x,
       originY: it.y,
       originW: w,
       originH: h,
+      originRot: it.rotation ?? 0,
+      centerClientX: 0,
+      centerClientY: 0,
+      startAngle: 0,
+      origins,
       snapshot: boardsRef.current,
       moved: false,
     });
@@ -913,17 +1172,55 @@ export function MuseApp() {
     e.stopPropagation();
     if (e.button !== 0 || panning) return;
     const { w, h } = itemBox(it);
-    setSelected(it.id);
+    setSelectedIds([it.id]);
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragState({
       mode: 'resize',
       id: it.id,
+      targetIds: [it.id],
       startX: e.clientX,
       startY: e.clientY,
       originX: it.x,
       originY: it.y,
       originW: w,
       originH: h,
+      originRot: it.rotation ?? 0,
+      centerClientX: 0,
+      centerClientY: 0,
+      startAngle: 0,
+      origins: { [it.id]: { x: it.x, y: it.y } },
+      snapshot: boardsRef.current,
+      moved: false,
+    });
+  };
+
+  const handleRotatePointerDown = (e: React.PointerEvent<HTMLButtonElement>, it: BoardItem) => {
+    e.stopPropagation();
+    if (e.button !== 0 || panning) return;
+    const card = e.currentTarget.parentElement;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const startAngle = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
+    const { w, h } = itemBox(it);
+    setSelectedIds([it.id]);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragState({
+      mode: 'rotate',
+      id: it.id,
+      targetIds: [it.id],
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: it.x,
+      originY: it.y,
+      originW: w,
+      originH: h,
+      originRot: it.rotation ?? 0,
+      centerClientX: cx,
+      centerClientY: cy,
+      startAngle,
+      origins: { [it.id]: { x: it.x, y: it.y } },
       snapshot: boardsRef.current,
       moved: false,
     });
@@ -931,6 +1228,15 @@ export function MuseApp() {
 
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (!dragState) return;
+    if (dragState.mode === 'rotate') {
+      const currentAngle = Math.atan2(e.clientY - dragState.centerClientY, e.clientX - dragState.centerClientX) * (180 / Math.PI);
+      const rawRot = dragState.originRot + (currentAngle - dragState.startAngle);
+      const snappedRot = e.shiftKey ? Math.round(rawRot / 15) * 15 : Math.abs(rawRot) < 2.5 ? 0 : rawRot;
+      if (!dragState.moved) setDragState((d) => (d ? { ...d, moved: true } : null));
+      rotateItem(snappedRot, dragState.id, false);
+      return;
+    }
+
     const dx = (e.clientX - dragState.startX) / zoom;
     const dy = (e.clientY - dragState.startY) / zoom;
     if (!dragState.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
@@ -940,7 +1246,46 @@ export function MuseApp() {
     }
 
     if (dragState.mode === 'move') {
-      moveItem(dragState.id, dragState.originX + dx, dragState.originY + dy, false, snapEnabled);
+      if (dragState.targetIds.length <= 1) {
+        moveItem(dragState.id, dragState.originX + dx, dragState.originY + dy, false, snapEnabled);
+      } else {
+        // Group drag preserves relative offsets across all selected items
+        const idSet = new Set(dragState.targetIds);
+        setBoards((prev) =>
+          prev.map((b) => {
+            if (b.id !== boardId) return b;
+            const anchor = b.items.find((it) => it.id === dragState.id);
+            const anchorBox = anchor ? itemBox(anchor) : { w: dragState.originW, h: dragState.originH };
+            const others = b.items.filter((it) => !idSet.has(it.id));
+            const snapRes = computeSnap(
+              dragState.id,
+              dragState.originX + dx,
+              dragState.originY + dy,
+              anchorBox.w,
+              anchorBox.h,
+              others,
+              snapEnabled
+            );
+            setGuides(snapEnabled ? snapRes.guides : []);
+            const appliedDx = snapRes.x - dragState.originX;
+            const appliedDy = snapRes.y - dragState.originY;
+            return {
+              ...b,
+              items: b.items.map((it) => {
+                if (!idSet.has(it.id)) return it;
+                const orig = dragState.origins[it.id] ?? { x: it.x, y: it.y };
+                const box = itemBox(it);
+                return {
+                  ...it,
+                  x: clamp(orig.x + appliedDx, CANVAS_PAD, Math.max(CANVAS_PAD, CANVAS_WIDTH - CANVAS_PAD - box.w)),
+                  y: clamp(orig.y + appliedDy, CANVAS_PAD, Math.max(CANVAS_PAD, CANVAS_HEIGHT - CANVAS_PAD - box.h)),
+                };
+              }),
+            };
+          }),
+          false
+        );
+      }
     } else {
       setBoards(
         (prev) =>
@@ -951,17 +1296,17 @@ export function MuseApp() {
               items: b.items.map((it) => {
                 if (it.id !== dragState.id) return it;
                 if (it.kind === 'note') {
-                  const nextW = clamp(Math.round(dragState.originW + dx), 160, Math.min(380, CANVAS_WIDTH - CANVAS_PAD - it.x));
-                  const nextH = clamp(Math.round(dragState.originH + dy), 120, Math.min(360, CANVAS_HEIGHT - CANVAS_PAD - it.y));
+                  const nextW = clamp(Math.round(dragState.originW + dx), 120, Math.min(380, CANVAS_WIDTH - CANVAS_PAD - it.x));
+                  const nextH = clamp(Math.round(dragState.originH + dy), 90, Math.min(360, CANVAS_HEIGHT - CANVAS_PAD - it.y));
                   return { ...it, width: nextW, height: nextH };
                 }
                 const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy / 1.2;
                 const maxByBounds = Math.min(
-                  320,
+                  340,
                   CANVAS_WIDTH - CANVAS_PAD - it.x,
                   (CANVAS_HEIGHT - CANVAS_PAD - it.y) / 1.2
                 );
-                const nextW = clamp(Math.round(dragState.originW + delta), 120, Math.max(120, maxByBounds));
+                const nextW = clamp(Math.round(dragState.originW + delta), 58, Math.max(58, maxByBounds));
                 return { ...it, width: nextW };
               }),
             };
@@ -986,20 +1331,51 @@ export function MuseApp() {
     const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
     if (dx || dy) {
       e.preventDefault();
-      setSelected(it.id);
-      moveItem(it.id, it.x + dx, it.y + dy, true, false);
+      const targets = selectedIds.includes(it.id) && selectedIds.length > 1 ? selectedIds : [it.id];
+      setSelectedIds(targets);
+      const idSet = new Set(targets);
+      setBoards((prev) =>
+        prev.map((b) =>
+          b.id !== boardId
+            ? b
+            : touchBoard({
+                ...b,
+                items: b.items.map((item) => {
+                  if (!idSet.has(item.id)) return item;
+                  const box = itemBox(item);
+                  return {
+                    ...item,
+                    x: clamp(item.x + dx, CANVAS_PAD, Math.max(CANVAS_PAD, CANVAS_WIDTH - CANVAS_PAD - box.w)),
+                    y: clamp(item.y + dy, CANVAS_PAD, Math.max(CANVAS_PAD, CANVAS_HEIGHT - CANVAS_PAD - box.h)),
+                  };
+                }),
+              })
+        )
+      );
+    }
+    if (e.key === '[' || e.key === ']') {
+      e.preventDefault();
+      const rotStep = e.shiftKey ? 15 : 5;
+      const delta = e.key === '[' ? -rotStep : rotStep;
+      rotateItem((it.rotation ?? 0) + delta, it.id, true);
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      setSelected(it.id);
+      if (e.shiftKey || e.metaKey || e.ctrlKey) {
+        setSelectedIds((prev) => (prev.includes(it.id) ? prev.filter((x) => x !== it.id) : [...prev, it.id]));
+      } else {
+        setSelectedIds([it.id]);
+      }
     }
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
+      const targets = selectedIds.includes(it.id) ? selectedIds : [it.id];
+      const idSet = new Set(targets);
       setBoards((prev) =>
-        prev.map((b) => (b.id !== boardId ? b : touchBoard({ ...b, items: b.items.filter((item) => item.id !== it.id) })))
+        prev.map((b) => (b.id !== boardId ? b : touchBoard({ ...b, items: b.items.filter((item) => !idSet.has(item.id)) })))
       );
-      setSelected(null);
-      notify('Removed from this board.');
+      setSelectedIds([]);
+      notify(idSet.size > 1 ? `Removed ${idSet.size} items from this board.` : 'Removed from this board.');
     }
   };
 
@@ -1015,7 +1391,7 @@ export function MuseApp() {
       className="muse-app"
       aria-label="Muse moodboard application"
       onDragOver={(e) => {
-        if (view !== 'discover') return;
+        if (view === 'boards') return;
         if (Array.from(e.dataTransfer.types).includes('Files')) {
           e.preventDefault();
           setDropActive(true);
@@ -1026,10 +1402,17 @@ export function MuseApp() {
       }}
       onDrop={(e) => {
         setDropActive(false);
-        if (view !== 'discover') return;
+        if (view === 'boards') return;
         if (e.dataTransfer.files?.length) {
           e.preventDefault();
-          void handleUploadFiles(e.dataTransfer.files);
+          if (view === 'studio' && workspaceRef.current) {
+            const rect = workspaceRef.current.getBoundingClientRect();
+            const dropX = clamp(Math.round((e.clientX - rect.left) / zoom - 100), CANVAS_PAD, CANVAS_WIDTH - 220);
+            const dropY = clamp(Math.round((e.clientY - rect.top) / zoom - 100), CANVAS_PAD, CANVAS_HEIGHT - 240);
+            void handleUploadFiles(e.dataTransfer.files, { placeOnBoard: true, dropX, dropY });
+          } else {
+            void handleUploadFiles(e.dataTransfer.files);
+          }
         }
       }}
     >
@@ -1054,7 +1437,7 @@ export function MuseApp() {
             {saveLabel}
           </span>
           <button disabled={importing} onClick={() => uploadRef.current?.click()}>
-            {importing ? 'Adding images…' : 'Add images'}
+            {importing ? importProgress || 'Adding images…' : 'Add images'}
           </button>
         </div>
       </header>
@@ -1077,10 +1460,14 @@ export function MuseApp() {
         onChange={(e) => void importBoardJson(e.target.files?.[0])}
       />
 
-      {dropActive && view === 'discover' && (
+      {dropActive && view !== 'boards' && (
         <div className="muse-drop-overlay" aria-hidden="true">
           <div>
-            <strong>Drop images to add to your private library</strong>
+            <strong>
+              {view === 'studio'
+                ? `Drop images onto "${board?.name ?? 'this board'}"`
+                : 'Drop images to add to your private library'}
+            </strong>
             <p>JPEG, PNG, WebP, or GIF · Max 12 MB each · Stored only in this browser</p>
           </div>
         </div>
@@ -1395,8 +1782,43 @@ export function MuseApp() {
               <button aria-pressed={snapEnabled} onClick={() => setSnapEnabled(!snapEnabled)}>
                 Snap
               </button>
-              <span className="muse-canvas-hint">Drag corners to resize · Arrow keys move · Ctrl/⌘+Z undo</span>
+              <div className="muse-layout-group" role="group" aria-label="Auto-layout board">
+                <span>Layout</span>
+                <button type="button" disabled={!board.items.length} onClick={() => runAutoLayout('grid')}>
+                  Grid
+                </button>
+                <button type="button" disabled={!board.items.length} onClick={() => runAutoLayout('editorial')}>
+                  Editorial
+                </button>
+                <button type="button" disabled={!board.items.length} onClick={() => runAutoLayout('collage')}>
+                  Collage
+                </button>
+              </div>
+              <span className="muse-canvas-hint">
+                Shift+click multi-select · [ ] rotate · Ctrl/⌘+V paste images · Ctrl/⌘+Z undo
+              </span>
             </div>
+
+            {palette.length > 0 && (
+              <div className="muse-palette-bar" aria-label="Board color palette">
+                <span className="muse-palette-label">Palette</span>
+                <div className="muse-palette-swatches">
+                  {palette.map((swatch) => (
+                    <button
+                      type="button"
+                      key={swatch.hex}
+                      className="muse-swatch"
+                      onClick={() => void copySwatchHex(swatch.hex)}
+                      aria-label={`Copy hex color ${swatch.hex}`}
+                      title={`Click to copy ${swatch.hex}`}
+                    >
+                      <i style={{ background: swatch.hex }} aria-hidden="true" />
+                      <span>{copiedHex === swatch.hex ? 'Copied!' : swatch.hex}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div
               className={`muse-workspace-scroll ${panning ? 'is-panning' : ''}`}
@@ -1443,10 +1865,12 @@ export function MuseApp() {
                     />
                   ))}
 
-                  {board.items.map((it) => {
+                  {board.items.map((it, idx) => {
                     const v = it.kind === 'visual' ? visuals.find((p) => p.id === it.visualId) : null;
                     const { w, h } = itemBox(it);
-                    const isSelected = selected === it.id;
+                    const isSelected = selectedIds.includes(it.id);
+                    const showHandles = isSelected && selectedIds.length === 1;
+                    const rot = it.rotation ?? 0;
                     const broken = !!v && (brokenIds.has(v.id) || v.src.startsWith('idb:'));
                     return (
                       <div
@@ -1455,12 +1879,15 @@ export function MuseApp() {
                         tabIndex={0}
                         aria-label={v ? `Move ${v.title}` : `Move note: ${it.kind === 'note' ? it.text : ''}`}
                         aria-pressed={isSelected}
-                        className={`muse-canvas-item ${it.kind === 'note' ? `muse-note muse-note-${it.color}` : ''} ${isSelected ? 'selected' : ''}`}
+                        className={`muse-canvas-item ${it.kind === 'note' ? `muse-note muse-note-${it.color}` : ''} ${isSelected ? 'selected' : ''} ${w < 110 ? 'is-compact' : ''}`}
                         style={{
                           left: it.x,
                           top: it.y,
                           width: w,
                           height: h,
+                          zIndex: showHandles ? board.items.length + 2 : idx + 1,
+                          transform: rot ? `rotate(${rot}deg)` : undefined,
+                          transformOrigin: 'center center',
                           touchAction: panning ? 'auto' : 'none',
                         }}
                         onPointerDown={(e) => handleItemPointerDown(e, it)}
@@ -1470,7 +1897,8 @@ export function MuseApp() {
                         onKeyDown={(e) => keyNudge(e, it)}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelected(it.id);
+                          if (e.shiftKey || e.metaKey || e.ctrlKey) return;
+                          setSelectedIds([it.id]);
                         }}
                       >
                         {it.kind === 'visual' && v && !broken ? (
@@ -1486,18 +1914,33 @@ export function MuseApp() {
                         ) : (
                           <p>{it.text}</p>
                         )}
-                        {isSelected && (
-                          <button
-                            type="button"
-                            className="muse-resize-handle"
-                            aria-label={`Resize ${v?.title ?? 'note'}`}
-                            title="Drag to resize"
-                            onPointerDown={(e) => handleResizePointerDown(e, it)}
-                            onPointerMove={handlePointerMove}
-                            onPointerUp={finishPointer}
-                            onPointerCancel={finishPointer}
-                            onClick={(e) => e.stopPropagation()}
-                          />
+                        {showHandles && (
+                          <>
+                            <button
+                              type="button"
+                              className="muse-rotate-handle"
+                              aria-label={`Rotate ${v?.title ?? 'note'}`}
+                              title="Drag to rotate (Shift snaps 15°)"
+                              onPointerDown={(e) => handleRotatePointerDown(e, it)}
+                              onPointerMove={handlePointerMove}
+                              onPointerUp={finishPointer}
+                              onPointerCancel={finishPointer}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              ↻
+                            </button>
+                            <button
+                              type="button"
+                              className="muse-resize-handle"
+                              aria-label={`Resize ${v?.title ?? 'note'}`}
+                              title="Drag to resize"
+                              onPointerDown={(e) => handleResizePointerDown(e, it)}
+                              onPointerMove={handlePointerMove}
+                              onPointerUp={finishPointer}
+                              onPointerCancel={finishPointer}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          </>
                         )}
                       </div>
                     );
@@ -1519,7 +1962,31 @@ export function MuseApp() {
               </div>
             </div>
 
-            {selectedItem && (
+            {selectedIds.length > 1 ? (
+              <div className="muse-inspector" aria-label="Selected items controls">
+                <strong>{selectedIds.length} items selected</strong>
+                <div className="muse-layer-controls" role="group" aria-label="Layer order">
+                  <button type="button" onClick={() => reorderItem('back')}>
+                    Send to back
+                  </button>
+                  <button type="button" onClick={() => reorderItem('backward')}>
+                    Send back
+                  </button>
+                  <button type="button" onClick={() => reorderItem('forward')}>
+                    Bring forward
+                  </button>
+                  <button type="button" onClick={() => reorderItem('front')}>
+                    Bring to front
+                  </button>
+                </div>
+                <button type="button" onClick={() => setSelectedIds([])}>
+                  Deselect
+                </button>
+                <button type="button" className="muse-danger-text" onClick={removeSelected}>
+                  Remove {selectedIds.length} items
+                </button>
+              </div>
+            ) : selectedItem ? (
               <div className="muse-inspector" aria-label="Selected item controls">
                 <strong>{chosenVisual?.title ?? 'Note'}</strong>
                 {selectedItem.kind === 'note' ? (
@@ -1551,14 +2018,37 @@ export function MuseApp() {
                     Image size
                     <input
                       type="range"
-                      min="120"
-                      max="320"
-                      step="20"
+                      min="60"
+                      max="340"
+                      step="10"
                       value={selectedItem.width ?? 220}
                       onChange={(e) => resizeItem(Number(e.target.value))}
                     />
                   </label>
                 )}
+
+                <div className="muse-rotate-controls" role="group" aria-label="Rotation">
+                  <label>
+                    Rotate ({Math.round(selectedItem.rotation ?? 0)}°)
+                    <input
+                      type="range"
+                      min="-180"
+                      max="180"
+                      step="1"
+                      value={Math.round(selectedItem.rotation ?? 0)}
+                      onChange={(e) => rotateItem(Number(e.target.value))}
+                    />
+                  </label>
+                  <button type="button" onClick={() => rotateItem((selectedItem.rotation ?? 0) - 15)} aria-label="Rotate left 15 degrees">
+                    −15°
+                  </button>
+                  <button type="button" onClick={() => rotateItem(0)} aria-label="Reset rotation">
+                    0°
+                  </button>
+                  <button type="button" onClick={() => rotateItem((selectedItem.rotation ?? 0) + 15)} aria-label="Rotate right 15 degrees">
+                    +15°
+                  </button>
+                </div>
 
                 <div className="muse-layer-controls" role="group" aria-label="Layer order">
                   <button
@@ -1574,6 +2064,13 @@ export function MuseApp() {
                     title="Bring forward"
                   >
                     Bring forward
+                  </button>
+                  <button
+                    disabled={selectedIndex >= board.items.length - 1}
+                    onClick={() => reorderItem('front')}
+                    title="Bring to front"
+                  >
+                    Front
                   </button>
                 </div>
 
@@ -1612,7 +2109,7 @@ export function MuseApp() {
                   Remove item
                 </button>
               </div>
-            )}
+            ) : null}
           </section>
         )}
       </div>

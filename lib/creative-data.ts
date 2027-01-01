@@ -40,8 +40,8 @@ export const seedVisuals: Visual[] = [...editorialVisuals.slice(0,2), ...legacyV
 export const archivedVisuals = legacyVisuals;
 
 export type BoardItem =
-  | {id:string; kind:'visual'; visualId:string; x:number; y:number; width?:number}
-  | {id:string; kind:'note'; text:string; color:'yellow'|'pink'|'blue'; x:number; y:number; width?:number; height?:number};
+  | {id:string; kind:'visual'; visualId:string; x:number; y:number; width?:number; rotation?:number}
+  | {id:string; kind:'note'; text:string; color:'yellow'|'pink'|'blue'; x:number; y:number; width?:number; height?:number; rotation?:number};
 export type MuseBoard = {id:string; name:string; description:string; items:BoardItem[]; createdAt:number; updatedAt?:number};
 export const seedBoards: MuseBoard[] = [
   {id:'board-textures', name:'Quiet structures', description:'Material, negative space and considered form.', createdAt:Date.UTC(2026,9,14), updatedAt:Date.UTC(2026,9,14), items:[

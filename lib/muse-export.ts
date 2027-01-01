@@ -1,9 +1,19 @@
 import type { BoardItem, MuseBoard, Visual } from './creative-data';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, clampBoard, itemBox } from './muse-storage';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, clampBoard, itemBox, normalizeRotation } from './muse-storage';
 
-/** Create a standalone, high-resolution PNG (2020x1510, 2x) of the composed board.
- *  Images are either bundled same-origin assets or local data URLs. No network upload.
+/** Create a standalone, high-resolution PNG (2020x1510, 2x) that mirrors the Studio canvas
+ *  exactly — including item rotations, exact layer order, object-fit contain framing,
+ *  caption typography, ellipsis truncation, note colors, and subtle dot grid.
  */
+function truncateLine(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let out = text;
+  while (out.length > 0 && ctx.measureText(`${out}…`).width > maxWidth) {
+    out = out.slice(0, -1);
+  }
+  return `${out}…`;
+}
+
 function wrap(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -81,63 +91,97 @@ export async function makeBoardPng(board: MuseBoard, visuals: Visual[]): Promise
   }
 
   const imageById = new Map(visuals.map((v) => [v.id, v]));
+  const imageCache = new Map<string, HTMLImageElement | null>();
   const missing: string[] = [];
 
   for (const item of board.items) {
     const { w, h } = itemBox(item);
     const x = item.x;
     const y = item.y;
+    const rot = ((item.rotation ?? 0) * Math.PI) / 180;
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+
     ctx.save();
-    ctx.shadowColor = 'rgba(69, 50, 28, 0.14)';
-    ctx.shadowBlur = 14;
+    if (rot !== 0) {
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.translate(-cx, -cy);
+    }
+
+    // Drop shadow matching DOM .muse-canvas-item
+    ctx.save();
+    ctx.shadowColor = 'rgba(69, 50, 28, 0.12)';
+    ctx.shadowBlur = 16;
     ctx.shadowOffsetY = 6;
 
     if (item.kind === 'visual') {
       ctx.fillStyle = '#fffdf9';
       ctx.fillRect(x, y, w, h);
       ctx.restore();
+
       ctx.strokeStyle = '#d8ccbe';
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 
+      // Inner content matches padding: 8px, border: 1px, caption height: 22px
+      const ix = x + 9;
+      const iy = y + 9;
+      const iw = Math.max(10, w - 18);
+      const ih = Math.max(10, h - 40);
+
       const visual = imageById.get(item.visualId);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(x + 8, y + 8, w - 16, h - 38);
+      ctx.rect(ix, iy, iw, ih);
       ctx.clip();
       if (visual && visual.src && !visual.src.startsWith('idb:')) {
-        try {
-          const image = await loadImage(visual.src);
-          drawFit(ctx, image, x + 8, y + 8, w - 16, h - 38);
-        } catch {
+        let img = imageCache.get(visual.src);
+        if (img === undefined) {
+          try {
+            img = await loadImage(visual.src);
+          } catch {
+            img = null;
+          }
+          imageCache.set(visual.src, img);
+        }
+        if (img) {
+          drawFit(ctx, img, ix, iy, iw, ih);
+        } else {
           missing.push(visual.title);
-          ctx.fillStyle = '#e8dfd3';
-          ctx.fillRect(x + 8, y + 8, w - 16, h - 38);
+          ctx.fillStyle = '#ece2d4';
+          ctx.fillRect(ix, iy, iw, ih);
         }
       } else {
         missing.push(visual?.title ?? 'Unavailable image');
-        ctx.fillStyle = '#e8dfd3';
-        ctx.fillRect(x + 8, y + 8, w - 16, h - 38);
+        ctx.fillStyle = '#ece2d4';
+        ctx.fillRect(ix, iy, iw, ih);
       }
       ctx.restore();
 
-      ctx.fillStyle = '#4e4034';
-      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, Arial, sans-serif';
-      wrap(ctx, visual?.title ?? 'Unavailable image', x + 8, y + h - 11, w - 16, 14, 1);
+      ctx.fillStyle = '#45382d';
+      ctx.font = '500 12px -apple-system, BlinkMacSystemFont, Arial, sans-serif';
+      const label = truncateLine(ctx, visual?.title ?? 'Unavailable image', iw);
+      ctx.fillText(label, ix, y + h - 12);
     } else {
       const fills = { yellow: '#f6e8b5', pink: '#f3d5c9', blue: '#d3e6e8' } as const;
       ctx.fillStyle = fills[item.color] ?? fills.yellow;
       ctx.fillRect(x, y, w, h);
       ctx.restore();
+
       ctx.strokeStyle = '#d8ccbe';
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 
-      ctx.fillStyle = '#352f29';
-      ctx.font = '18px Georgia, serif';
-      const maxLines = Math.max(1, Math.floor((h - 36) / 24));
-      wrap(ctx, item.text, x + 16, y + 36, w - 32, 24, maxLines);
+      ctx.fillStyle = '#2f261f';
+      const fontSize = h < 100 ? 12 : 18;
+      const lineHeight = Math.round(fontSize * 1.4);
+      ctx.font = `${fontSize}px Georgia, serif`;
+      const maxLines = Math.max(1, Math.floor((h - 32) / lineHeight));
+      wrap(ctx, item.text, x + 16, y + 16 + fontSize, w - 32, lineHeight, maxLines);
     }
+
+    ctx.restore();
   }
 
   if (missing.length && missing.length === board.items.filter((i) => i.kind === 'visual').length) {
@@ -238,12 +282,13 @@ export function parseMuseBoardImport(rawText: string, knownVisualIds: Set<string
   }
 
   const items: BoardItem[] = [];
-  for (const rawIt of rawBoard.items.slice(0, 80)) {
+  for (const rawIt of rawBoard.items.slice(0, 100)) {
     if (!rawIt || typeof rawIt !== 'object') continue;
     const it = rawIt as Record<string, unknown>;
     const x = typeof it.x === 'number' ? it.x : 48;
     const y = typeof it.y === 'number' ? it.y : 48;
-    const width = typeof it.width === 'number' && Number.isFinite(it.width) ? Math.max(120, Math.min(380, it.width)) : 220;
+    const width = typeof it.width === 'number' && Number.isFinite(it.width) ? Math.max(58, Math.min(380, it.width)) : 220;
+    const rotation = typeof it.rotation === 'number' ? normalizeRotation(it.rotation) : 0;
 
     if (it.kind === 'visual' && typeof it.visualId === 'string') {
       const mapped = visualIdMap.get(it.visualId) ?? (knownVisualIds.has(it.visualId) ? it.visualId : null);
@@ -251,13 +296,13 @@ export function parseMuseBoardImport(rawText: string, knownVisualIds: Set<string
         skippedVisuals++;
         continue;
       }
-      items.push({ id: safeId('item'), kind: 'visual', visualId: mapped, x, y, width });
+      items.push({ id: safeId('item'), kind: 'visual', visualId: mapped, x, y, width, rotation });
     } else if (it.kind === 'note' && typeof it.text === 'string') {
       const color = typeof it.color === 'string' && VALID_COLORS.has(it.color)
         ? (it.color as 'yellow' | 'pink' | 'blue')
         : 'yellow';
-      const height = typeof it.height === 'number' && Number.isFinite(it.height) ? Math.max(120, Math.min(360, it.height)) : 180;
-      items.push({ id: safeId('note'), kind: 'note', text: it.text.slice(0, 240), color, x, y, width, height });
+      const height = typeof it.height === 'number' && Number.isFinite(it.height) ? Math.max(60, Math.min(360, it.height)) : 180;
+      items.push({ id: safeId('note'), kind: 'note', text: it.text.slice(0, 240), color, x, y, width, height, rotation });
     }
   }
 

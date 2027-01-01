@@ -142,13 +142,19 @@ export function saveRollState(state: RollState): { ok: boolean; error?: string }
     window.localStorage.setItem(ROLL_STORAGE_KEY, JSON.stringify(state));
     return { ok: true };
   } catch (err) {
-    const message =
-      err instanceof Error
+    const isQuota =
+      err instanceof Error &&
+      (err.name === 'QuotaExceededError' || /quota|storage.*full/i.test(err.message));
+    const message = isQuota
+      ? 'Browser storage is full. Remove a few imported photos or delete an old album to free space.'
+      : err instanceof Error
         ? err.message
         : 'Browser storage is unavailable or full.';
     return {
       ok: false,
-      error: `Could not save locally (${message}). Changes stay in memory for this session only.`,
+      error: isQuota
+        ? message
+        : `Could not save locally (${message}). Changes stay in memory for this session only.`,
     };
   }
 }
@@ -249,44 +255,53 @@ function roundRectPath(
   ctx.closePath();
 }
 
+export type RollRecapFormat = 'story' | 'post';
+
 export async function renderRecapPng(args: {
   album: RollAlbum;
   title: string;
   subtitle: string;
   layout: RollRecapLayout;
+  format?: RollRecapFormat;
   photos: RollPhoto[];
   resolveSrc: (photo: RollPhoto) => Promise<string | null>;
 }): Promise<Blob> {
   if (args.photos.length === 0) {
     throw new Error('Select at least one photo before exporting a recap.');
   }
+  const isStory = (args.format ?? 'story') === 'story';
   const W = 1080;
-  const H = 1350;
+  const H = isStory ? 1920 : 1350;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas export is not supported in this browser.');
 
-  // Background
+  // Background with subtle darkroom radial glow
   ctx.fillStyle = '#121110';
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, H * 0.16, 40, W / 2, H * 0.16, 620);
+  glow.addColorStop(0, 'rgba(233, 161, 107, 0.22)');
+  glow.addColorStop(1, 'rgba(18, 17, 16, 0)');
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
   // Subtle top bar accent
   ctx.fillStyle = '#e9a16b';
-  ctx.fillRect(72, 68, 42, 4);
+  ctx.fillRect(72, isStory ? 116 : 68, 52, 5);
 
   ctx.fillStyle = '#e9a16b';
-  ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('ROLL · SHARED RECAP', 72, 114);
+  ctx.font = '600 24px system-ui, -apple-system, sans-serif';
+  ctx.fillText(isStory ? 'ROLL. · SHARED STORY' : 'ROLL. · SHARED RECAP', 72, isStory ? 166 : 114);
 
   ctx.fillStyle = '#f5efe6';
-  ctx.font = '700 64px system-ui, -apple-system, sans-serif';
-  ctx.fillText(args.title.slice(0, 28) || args.album.title, 72, 192);
+  ctx.font = `700 ${isStory ? 78 : 64}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText(args.title.slice(0, 24) || args.album.title, 72, isStory ? 260 : 192);
 
   ctx.fillStyle = '#b4a99a';
-  ctx.font = '400 26px system-ui, -apple-system, sans-serif';
-  ctx.fillText((args.subtitle || `${args.album.eventDate}`).slice(0, 56), 72, 236);
+  ctx.font = '400 28px system-ui, -apple-system, sans-serif';
+  ctx.fillText((args.subtitle || `${args.album.eventDate}`).slice(0, 52), 72, isStory ? 312 : 236);
 
   const selected = args.photos.slice(0, 4);
   const loaded: { img: HTMLImageElement; photo: RollPhoto }[] = [];
@@ -311,10 +326,10 @@ export async function renderRecapPng(args: {
   }
 
   const areaX = 72;
-  const areaY = 286;
+  const areaY = isStory ? 378 : 286;
   const areaW = W - 144;
-  const areaH = 880;
-  const gap = 18;
+  const areaH = isStory ? 1270 : 880;
+  const gap = 20;
 
   if (args.layout === 'editorial' && loaded.length >= 3) {
     const heroH = Math.round(areaH * 0.58);
@@ -364,21 +379,33 @@ export async function renderRecapPng(args: {
     });
   }
 
-  // Footer
-  const names = Array.from(new Set(loaded.map((l) => getContributor(l.photo.contributorId).name))).join(' · ');
+  // Footer with distinct contributor color dots
+  const uniqueContributors = Array.from(new Set(loaded.map((l) => l.photo.contributorId))).map((id) =>
+    getContributor(id),
+  );
+  const footerLineY = isStory ? 1712 : 1212;
   ctx.fillStyle = '#2d2925';
-  ctx.fillRect(72, 1212, areaW, 1);
+  ctx.fillRect(72, footerLineY, areaW, 1);
+
+  let dotX = 82;
+  for (const c of uniqueContributors) {
+    ctx.fillStyle = c.color;
+    ctx.beginPath();
+    ctx.arc(dotX, footerLineY + 42, 10, 0, Math.PI * 2);
+    ctx.fill();
+    dotX += 28;
+  }
 
   ctx.fillStyle = '#f5efe6';
-  ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`Frames by ${names}`, 72, 1258);
+  ctx.font = '600 24px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`Frames by ${uniqueContributors.map((c) => c.name).join(' · ')}`, dotX + 10, footerLineY + 50);
 
   ctx.fillStyle = '#b4a99a';
-  ctx.font = '400 20px system-ui, -apple-system, sans-serif';
+  ctx.font = '400 22px system-ui, -apple-system, sans-serif';
   ctx.fillText(
-    `${args.album.eventDate || 'Event'} · ${loaded.length} selected · Browser-local ROLL demo`,
+    `${args.album.eventDate || 'Event'} · ${loaded.length} selected · Simulated demo friends · Browser-local`,
     72,
-    1292,
+    footerLineY + 90,
   );
 
   return new Promise<Blob>((resolve, reject) => {

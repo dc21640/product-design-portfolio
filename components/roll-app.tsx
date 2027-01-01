@@ -21,6 +21,7 @@ import {
   renderRecapPng,
   saveRollState,
   validateRollFile,
+  type RollRecapFormat,
 } from '@/lib/roll-storage';
 import {
   createSeedState,
@@ -120,7 +121,26 @@ export function RollApp() {
   const [contributorFilter, setContributorFilter] = useState<'all' | RollContributor['id']>('all');
   const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [dragOver, setDragOver] = useState(false);
-  const [justRevealedAlbumId, setJustRevealedAlbumId] = useState<string | null>(null);
+
+  // Sequential Reveal ceremony + countdown
+  const [developing, setDeveloping] = useState<{ albumId: string; revealedCount: number; total: number } | null>(null);
+  const developTimerRef = useRef<number | null>(null);
+  const [revealCountdownSec, setRevealCountdownSec] = useState(6 * 3600 + 42 * 60 + 18);
+
+  // Optional 4-step guided path (auto-checks off as you try each step)
+  const [showGuide, setShowGuide] = useState(true);
+  const [guideDone, setGuideDone] = useState({
+    added: false,
+    switched: false,
+    revealed: false,
+    recapped: false,
+  });
+
+  // Upload queue progress + detailed skipped errors
+  const [uploading, setUploading] = useState(false);
+  const [importProgress, setImportProgress] = useState<{ current: number; total: number; fileName: string } | null>(null);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Modals / overlays
   const [albumModal, setAlbumModal] = useState<'create' | 'edit' | null>(null);
@@ -131,10 +151,6 @@ export function RollApp() {
   const [albumReveal, setAlbumReveal] = useState(false);
   const [confirmDeleteAlbum, setConfirmDeleteAlbum] = useState(false);
 
-  // Upload queue preview
-  const [uploading, setUploading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   // Viewer
   const [viewerPhotoId, setViewerPhotoId] = useState<string | null>(null);
   const swipeStartRef = useRef<number | null>(null);
@@ -143,6 +159,7 @@ export function RollApp() {
   const [recapTitle, setRecapTitle] = useState('');
   const [recapSubtitle, setRecapSubtitle] = useState('');
   const [recapLayout, setRecapLayout] = useState<RollRecapLayout>('editorial');
+  const [recapFormat, setRecapFormat] = useState<RollRecapFormat>('story');
   const [recapPhotoIds, setRecapPhotoIds] = useState<string[]>([]);
   const [exportingRecap, setExportingRecap] = useState(false);
 
@@ -210,13 +227,29 @@ export function RollApp() {
     };
   }, [hydrated, state.photos, missingBlobs]);
 
-  // Clean up object URLs on unmount
+  // Clean up object URLs & developing timer on unmount
   useEffect(() => {
     const urls = blobUrlsRef.current;
     return () => {
       Object.values(urls).forEach((u) => URL.revokeObjectURL(u));
+      if (developTimerRef.current) window.clearInterval(developTimerRef.current);
     };
   }, []);
+
+  // Gentle live countdown tick for locked Reveal albums
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setRevealCountdownSec((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const formatCountdown = (totalSec: number) => {
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
 
   const pushActivity = useCallback(
     (
@@ -366,7 +399,8 @@ export function RollApp() {
     (id: RollContributor['id']) => {
       const c = getContributor(id);
       setState((prev) => ({ ...prev, activeContributorId: id }));
-      announce(`Contributing as ${c.name} (local demo friend).`);
+      setGuideDone((g) => ({ ...g, switched: true }));
+      announce(`Contributing as ${c.name} (simulated demo friend).`);
     },
     [announce],
   );
@@ -480,13 +514,14 @@ export function RollApp() {
     announce(`Deleted album "${deletedTitle}" from this browser.`);
   };
 
-  // Import photos
+  // Import photos with step-by-step progress and explicit full-storage errors
   const handleImportFiles = async (fileList: FileList | File[]) => {
     if (!activeAlbum) return;
     const files = Array.from(fileList);
     if (files.length === 0) return;
 
     setUploading(true);
+    setImportErrors([]);
     const errors: string[] = [];
     const added: RollPhoto[] = [];
     const existingNames = new Set(
@@ -494,7 +529,9 @@ export function RollApp() {
     );
     let renamedCount = 0;
 
-    for (const file of files) {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      setImportProgress({ current: i + 1, total: files.length, fileName: file.name });
       const validationError = validateRollFile(file);
       if (validationError) {
         errors.push(validationError);
@@ -529,15 +566,21 @@ export function RollApp() {
           reactions: emptyReactions(),
         });
       } catch (err) {
+        const isQuota =
+          err instanceof Error &&
+          (err.name === 'QuotaExceededError' || /quota|storage.*full/i.test(err.message));
         errors.push(
-          err instanceof Error
-            ? err.message
-            : `Failed to store "${file.name}" in browser storage.`,
+          isQuota
+            ? `Storage is full — could not save "${file.name}". Remove older imports to free space.`
+            : err instanceof Error
+              ? err.message
+              : `Failed to store "${file.name}" in browser storage.`,
         );
       }
     }
 
     if (added.length > 0) {
+      setGuideDone((g) => ({ ...g, added: true }));
       setState((prev) => {
         const actor = getContributor(prev.activeContributorId);
         return {
@@ -565,18 +608,20 @@ export function RollApp() {
     }
 
     setUploading(false);
+    setImportProgress(null);
+    setImportErrors(errors);
     if (fileInputRef.current) fileInputRef.current.value = '';
 
     if (errors.length > 0 && added.length > 0) {
       announce(
-        `Added ${added.length} ${added.length === 1 ? 'photo' : 'photos'}${renamedCount ? ` (${renamedCount} duplicate filename renamed)` : ''}. Skipped ${errors.length}: ${errors[0]}`,
+        `Added ${added.length} ${added.length === 1 ? 'photo' : 'photos'}${renamedCount ? ` (${renamedCount} renamed)` : ''}. Skipped ${errors.length} file${errors.length === 1 ? '' : 's'}.`,
         true,
       );
     } else if (errors.length > 0) {
       announce(errors[0], true);
     } else if (added.length > 0) {
       announce(
-        `Added ${added.length} ${added.length === 1 ? 'photo' : 'photos'} as ${activeContributor.name}${renamedCount ? ` (${renamedCount} duplicate filename renamed)` : ''}.`,
+        `Added ${added.length} ${added.length === 1 ? 'photo' : 'photos'} as ${activeContributor.name}${renamedCount ? ` (${renamedCount} renamed)` : ''}.`,
       );
     }
   };
@@ -716,9 +761,14 @@ export function RollApp() {
     }
   };
 
-  // Trigger / Re-lock Reveal
+  // Trigger sequential developing Reveal (respects reduced motion + supports Skip)
   const triggerReveal = (album: RollAlbum) => {
-    setJustRevealedAlbumId(album.id);
+    if (developTimerRef.current) {
+      window.clearInterval(developTimerRef.current);
+      developTimerRef.current = null;
+    }
+    const albumCount = (albumPhotosMap.get(album.id) ?? []).length;
+    setGuideDone((g) => ({ ...g, revealed: true }));
     setState((prev) => ({
       ...prev,
       albums: prev.albums.map((a) =>
@@ -733,12 +783,51 @@ export function RollApp() {
         summary: `Triggered Reveal for "${album.title}" (local demo state).`,
       }),
     }));
-    announce(`Revealed "${album.title}"! Every frame in this album is now visible.`);
+
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || albumCount === 0) {
+      setDeveloping(null);
+      announce(`Revealed "${album.title}"! Every frame is now visible.`);
+      return;
+    }
+
+    setDeveloping({ albumId: album.id, revealedCount: 1, total: albumCount });
+    announce(`Developing "${album.title}" — frame 1 of ${albumCount}…`);
+    let count = 1;
+    developTimerRef.current = window.setInterval(() => {
+      count += 1;
+      if (count >= albumCount) {
+        if (developTimerRef.current) {
+          window.clearInterval(developTimerRef.current);
+          developTimerRef.current = null;
+        }
+        setDeveloping(null);
+        announce(`Revealed "${album.title}"! All ${albumCount} frames developed.`);
+      } else {
+        setDeveloping({ albumId: album.id, revealedCount: count, total: albumCount });
+      }
+    }, 520);
+  };
+
+  const skipRevealAnimation = () => {
+    if (developTimerRef.current) {
+      window.clearInterval(developTimerRef.current);
+      developTimerRef.current = null;
+    }
+    setDeveloping(null);
+    announce('Reveal animation skipped — all frames are ready.');
   };
 
   const relockReveal = (album: RollAlbum) => {
-    setJustRevealedAlbumId(null);
+    if (developTimerRef.current) {
+      window.clearInterval(developTimerRef.current);
+      developTimerRef.current = null;
+    }
+    setDeveloping(null);
     setViewerPhotoId(null);
+    setRevealCountdownSec(6 * 3600 + 42 * 60 + 18);
     setState((prev) => ({
       ...prev,
       albums: prev.albums.map((a) =>
@@ -850,6 +939,7 @@ export function RollApp() {
         title: recapTitle.trim() || activeAlbum.title,
         subtitle: recapSubtitle.trim(),
         layout: recapLayout,
+        format: recapFormat,
         photos: chosen,
         resolveSrc: async (photo) => {
           if (photo.source === 'sample') return photo.src ?? null;
@@ -861,13 +951,18 @@ export function RollApp() {
       const url = URL.createObjectURL(pngBlob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${activeAlbum.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'roll'}-recap.png`;
+      a.download = `${activeAlbum.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'roll'}-${recapFormat}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setGuideDone((g) => ({ ...g, recapped: true }));
       saveRecapMeta();
-      announce('Exported recap PNG to your downloads.');
+      announce(
+        recapFormat === 'story'
+          ? 'Exported 1080×1920 phone story recap PNG.'
+          : 'Exported 1080×1350 recap PNG.',
+      );
     } catch (err) {
       announce(err instanceof Error ? err.message : 'Recap export failed.', true);
     } finally {
@@ -969,6 +1064,14 @@ export function RollApp() {
         </div>
 
         <div className="roll-rail-links">
+          <button
+            type="button"
+            className="roll-btn roll-btn--sm"
+            style={{ width: '100%' }}
+            onClick={() => void resetDemo()}
+          >
+            Reset demo
+          </button>
           <Link href="/projects/roll">Read ROLL case study ↗</Link>
           <Link href="/mobile/roll">Explore mobile concept presentation ↗</Link>
         </div>
@@ -1052,6 +1155,67 @@ export function RollApp() {
           </div>
         )}
 
+        {/* Short optional guided path */}
+        {showGuide && (
+          <div className="roll-guide-bar" role="region" aria-label="Optional ROLL demo guide">
+            <div className="roll-guide-steps">
+              <button
+                type="button"
+                className={guideDone.added ? 'is-done' : ''}
+                onClick={() => {
+                  const target = activeAlbum ?? state.albums.find((a) => !a.revealLocked) ?? state.albums[0];
+                  if (target) {
+                    openAlbum(target.id);
+                    setTimeout(() => fileInputRef.current?.click(), 120);
+                  }
+                }}
+              >
+                {guideDone.added ? '✓ ' : '1. '}Add photos
+              </button>
+              <button
+                type="button"
+                className={guideDone.switched ? 'is-done' : ''}
+                onClick={() => {
+                  const idx = DEMO_CONTRIBUTORS.findIndex((c) => c.id === state.activeContributorId);
+                  switchContributor(DEMO_CONTRIBUTORS[(idx + 1) % DEMO_CONTRIBUTORS.length].id);
+                }}
+              >
+                {guideDone.switched ? '✓ ' : '2. '}Switch friends
+              </button>
+              <button
+                type="button"
+                className={guideDone.revealed ? 'is-done' : ''}
+                onClick={() => {
+                  const locked = state.albums.find((a) => a.revealLocked) ?? state.albums.find((a) => a.revealEnabled);
+                  if (locked) {
+                    openAlbum(locked.id);
+                  }
+                }}
+              >
+                {guideDone.revealed ? '✓ ' : '3. '}Reveal
+              </button>
+              <button
+                type="button"
+                className={guideDone.recapped ? 'is-done' : ''}
+                onClick={() => {
+                  const target = activeAlbum ?? featuredAlbum;
+                  if (target) openRecap(target);
+                }}
+              >
+                {guideDone.recapped ? '✓ ' : '4. '}Save recap
+              </button>
+            </div>
+            <button
+              type="button"
+              className="roll-guide-hide"
+              onClick={() => setShowGuide(false)}
+              aria-label="Hide guided path"
+            >
+              Hide
+            </button>
+          </div>
+        )}
+
         <div className="roll-body">
           {/* SUBVIEW: ALBUM DETAIL */}
           {subView === 'album' && activeAlbum && (
@@ -1129,7 +1293,7 @@ export function RollApp() {
                 }}
               />
 
-              {/* Drag and drop import bar */}
+              {/* Drag and drop import bar with live progress & skipped error list */}
               <div
                 className={`roll-dropzone ${dragOver ? 'is-dragover' : ''}`}
                 onDragOver={(e) => {
@@ -1140,8 +1304,8 @@ export function RollApp() {
                 onDrop={onDrop}
               >
                 <span>
-                  Adding as <strong>{activeContributor.name}</strong> · Drop JPEG, PNG, or WebP
-                  images here. Stored locally in your browser.
+                  Adding as <strong style={{ color: activeContributor.color }}>{activeContributor.name}</strong> (simulated
+                  friend) · Drop JPEG, PNG, or WebP images. Photos stay in this browser.
                 </span>
                 <button
                   type="button"
@@ -1149,42 +1313,85 @@ export function RollApp() {
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
                 >
-                  Choose files
+                  {uploading ? 'Importing…' : 'Choose files'}
                 </button>
               </div>
+              {importProgress && (
+                <div className="roll-import-progress" role="status" aria-live="polite">
+                  <div className="roll-import-progress-head">
+                    <span>
+                      Importing {importProgress.current} of {importProgress.total}: {importProgress.fileName}
+                    </span>
+                    <span>{Math.round((importProgress.current / importProgress.total) * 100)}%</span>
+                  </div>
+                  <div className="roll-import-track">
+                    <div
+                      className="roll-import-fill"
+                      style={{ width: `${Math.round((importProgress.current / importProgress.total) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              {importErrors.length > 0 && (
+                <div className="roll-import-errors" role="alert">
+                  <strong>Skipped {importErrors.length} {importErrors.length === 1 ? 'file' : 'files'}:</strong>
+                  <ul>
+                    {importErrors.map((err, i) => (
+                      <li key={i}>{err}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-              {/* Delayed Reveal locked state */}
+              {/* Delayed Reveal locked state with undeveloped actual frames & countdown */}
               {activeAlbum.revealLocked ? (
                 <div className="roll-reveal-panel">
-                  <p className="roll-kicker">Delayed Reveal demo</p>
-                  <div className="roll-reveal-frames" aria-hidden="true">
-                    {Array.from({
-                      length: Math.min(4, Math.max(2, (albumPhotosMap.get(activeAlbum.id) ?? []).length)),
-                    }).map((_, i) => (
-                      <div key={i} className="roll-reveal-slot">
-                        {String(i + 1).padStart(2, '0')}
-                      </div>
-                    ))}
+                  <p className="roll-kicker">Delayed Reveal demo · Countdown {formatCountdown(revealCountdownSec)}</p>
+                  <div className="roll-reveal-frames">
+                    {(albumPhotosMap.get(activeAlbum.id) ?? []).slice(0, 4).map((p) => {
+                      const src = getPhotoSrc(p);
+                      const owner = getContributor(p.contributorId);
+                      return (
+                        <div key={p.id} className="roll-reveal-slot is-undeveloped">
+                          {src && <img src={src} alt="" aria-hidden="true" />}
+                          <span className="roll-reveal-owner">
+                            <i style={{ background: owner.color }} />
+                            {owner.name}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                   <h3>
-                    {(albumPhotosMap.get(activeAlbum.id) ?? []).length} frames tucked away until
-                    Reveal
+                    {(albumPhotosMap.get(activeAlbum.id) ?? []).length} undeveloped frames waiting
                   </h3>
                   <p>
-                    In a real event, everyone adds frames during the night while photos stay hidden.
-                    Triggering Reveal unlocks all frames inside this local demo immediately — nothing
-                    is synchronized across other devices.
+                    Friends’ photos stay blurred until the countdown ends. Demo friends are simulated and photos stay
+                    in this browser — unlock immediately to watch each frame develop.
                   </p>
                   <button
                     type="button"
                     className="roll-btn roll-btn--primary"
                     onClick={() => triggerReveal(activeAlbum)}
                   >
-                    Reveal Album Now
+                    Reveal now
                   </button>
                 </div>
               ) : (
                 <>
+                  {developing && developing.albumId === activeAlbum.id && (
+                    <div className="roll-develop-banner" role="status" aria-live="polite">
+                      <div>
+                        <strong>
+                          Developing frame {developing.revealedCount} of {developing.total}…
+                        </strong>
+                        <span>Photos appear one by one before settling into the shared grid.</span>
+                      </div>
+                      <button type="button" className="roll-btn roll-btn--sm" onClick={skipRevealAnimation}>
+                        Skip
+                      </button>
+                    </div>
+                  )}
                   {/* Contributor filter & sort */}
                   <div className="roll-toolbar">
                     <div className="roll-chips" role="group" aria-label="Filter by contributor">
@@ -1256,18 +1463,21 @@ export function RollApp() {
                       </button>
                     </div>
                   ) : (
-                    <div
-                      className={`roll-photo-grid ${justRevealedAlbumId === activeAlbum.id ? 'roll-reveal-flash' : ''}`}
-                    >
-                      {currentAlbumPhotos.map((photo) => {
+                    <div className="roll-photo-grid">
+                      {currentAlbumPhotos.map((photo, idx) => {
                         const src = getPhotoSrc(photo);
                         const contributor = getContributor(photo.contributorId);
                         const isFav = photo.favoritedBy.includes(state.activeContributorId);
+                        const isDevelopingLocked =
+                          developing &&
+                          developing.albumId === activeAlbum.id &&
+                          idx >= developing.revealedCount;
                         return (
                           <button
                             key={photo.id}
                             type="button"
-                            className="roll-photo-tile"
+                            className={`roll-photo-tile ${isDevelopingLocked ? 'is-developing' : 'is-developed'}`}
+                            style={{ '--roll-owner': contributor.color } as React.CSSProperties}
                             onClick={() => setViewerPhotoId(photo.id)}
                             aria-label={`Open ${photo.name} by ${contributor.name}${photo.favoritedBy.length ? `, ${photo.favoritedBy.length} favorites` : ''}`}
                           >
@@ -1280,7 +1490,12 @@ export function RollApp() {
                               </span>
                             )}
                             <span className="roll-photo-overlay">
-                              <Avatar contributor={contributor} size="sm" />
+                              <span
+                                className="roll-owner-pill"
+                                style={{ background: contributor.color, color: contributor.textColor }}
+                              >
+                                {contributor.name}
+                              </span>
                               {photo.favoritedBy.length > 0 && (
                                 <span
                                   className="roll-photo-fav-dot"
@@ -1331,7 +1546,8 @@ export function RollApp() {
                 )}
 
                 <p style={{ margin: 0, fontSize: 11, color: 'var(--roll-muted)' }}>
-                  Exports a 1080×1350 PNG rendered locally in your browser.
+                  Exports a {recapFormat === 'story' ? '1080×1920 phone story' : '1080×1350 post'} PNG rendered locally
+                  in this browser.
                 </p>
               </div>
 
@@ -1353,6 +1569,25 @@ export function RollApp() {
                     value={recapSubtitle}
                     onChange={(e) => setRecapSubtitle(e.target.value)}
                   />
+                </div>
+                <div className="roll-field">
+                  <label>Export size</label>
+                  <div className="roll-chips">
+                    <button
+                      type="button"
+                      className={`roll-chip ${recapFormat === 'story' ? 'is-active' : ''}`}
+                      onClick={() => setRecapFormat('story')}
+                    >
+                      Phone Story (9:16)
+                    </button>
+                    <button
+                      type="button"
+                      className={`roll-chip ${recapFormat === 'post' ? 'is-active' : ''}`}
+                      onClick={() => setRecapFormat('post')}
+                    >
+                      Post (4:5)
+                    </button>
+                  </div>
                 </div>
                 <div className="roll-field">
                   <label>Layout</label>
@@ -1429,8 +1664,8 @@ export function RollApp() {
                 <p className="roll-kicker">Interactive browser-local demo</p>
                 <h2>All your favorite moments. Together.</h2>
                 <p>
-                  Create an album, add your photographs, switch between Demo Friends, and explore
-                  how everyone’s perspective becomes one shared memory.
+                  Friends shown here are simulated. All albums and photos stay in this browser —
+                  nothing uploads or syncs across devices.
                 </p>
                 <div className="roll-welcome-actions">
                   <button

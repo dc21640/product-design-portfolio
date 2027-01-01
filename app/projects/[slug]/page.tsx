@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { FiveActCaseStudy } from "@/components/five-act-case-study";
+import { ProductLaunch } from "@/components/product-launch";
 import { TransitFlowLaunch } from "@/components/transitflow-launch";
 import { getProject, projects } from "@/lib/site";
 
@@ -21,5 +21,5 @@ export default async function ProjectPage({ params }: Props) {
   const project = getProject(slug);
   if (!project) notFound();
   if (project.slug === "transitflow") return <TransitFlowLaunch />;
-  return <FiveActCaseStudy slug={project.slug} />;
+  return <ProductLaunch slug={project.slug} />;
 }

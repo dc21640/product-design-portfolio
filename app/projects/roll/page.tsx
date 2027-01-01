@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FiveActCaseStudy } from "@/components/five-act-case-study";
+import { ProductLaunch } from "@/components/product-launch";
 
 export const metadata: Metadata = {
   title: "ROLL — Product design case study",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function RollProjectPage() {
-  return <FiveActCaseStudy slug="roll" />;
+  return <ProductLaunch slug="roll" />;
 }

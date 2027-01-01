@@ -237,6 +237,12 @@ export function TransitMap() {
           a.durationMin - b.durationMin ||
           a.legs.at(-1)!.arrivalMinutes - b.legs.at(-1)!.arrivalMinutes
       );
+    } else if (plan.mode === 'arrive') {
+      list.sort(
+        (a, b) =>
+          b.legs.at(-1)!.arrivalMinutes - a.legs.at(-1)!.arrivalMinutes ||
+          a.durationMin - b.durationMin
+      );
     }
     return list;
   }, [plan, sortBy]);
@@ -886,7 +892,7 @@ export function TransitMap() {
                         setPlan(null);
                       }}
                     >
-                      Leave after
+                      Leave at
                     </button>
                     <button
                       type="button"
@@ -916,7 +922,7 @@ export function TransitMap() {
                       />
                     </label>
                     <label>
-                      {planMode === 'arrive' ? 'Arrive by · ET' : 'Leave after · ET'}
+                      {planMode === 'arrive' ? 'Arrive by · ET' : 'Leave at · ET'}
                       <input
                         id="tf-time"
                         type="time"
@@ -1085,12 +1091,17 @@ export function TransitMap() {
                             setSelectedOption(0);
                           }}
                         >
-                          <option value="arrival">Earliest arrival</option>
+                          <option value="arrival">{plan.mode === 'arrive' ? 'Latest arrival ≤ target' : 'Earliest arrival'}</option>
                           <option value="fastest">Fastest ride</option>
                           <option value="transfers">Fewest transfers</option>
                         </select>
                       )}
                     </div>
+                    <p className="tf-mode-summary">
+                      {plan.mode === 'arrive'
+                        ? `Arriving by ${plan.requestedTime} ET · ${plan.date}`
+                        : `Leaving at or after ${plan.requestedTime} ET · ${plan.date}`}
+                    </p>
                     {!sortedOptions.length && (
                       <>
                         <p>{plan.message}</p>

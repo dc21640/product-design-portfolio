@@ -641,11 +641,13 @@ export async function planTrip(
 
   const expiredPrefix = isFeedExpired ? `Warning: feed expired on ${end}. ` : '';
   const message = sliced.length
-    ? `${expiredPrefix}Scheduled trips found. Times are from the published timetable, not live predictions.`
+    ? mode === 'arrive'
+      ? `${expiredPrefix}Scheduled trips arriving by ${time}. Times are from the published timetable, not live predictions.`
+      : `${expiredPrefix}Scheduled trips leaving at or after ${time}. Times are from the published timetable, not live predictions.`
     : !serviceActive
       ? `${expiredPrefix}No service runs on ${date}${nextServiceDate ? `. Next scheduled service is ${nextServiceDate}` : ''}.`
       : mode === 'arrive'
-        ? `${expiredPrefix}No matching direct or one-transfer scheduled trip arrives by this time within the preceding six hours.`
+        ? `${expiredPrefix}No matching direct or one-transfer scheduled trip arrives by ${time} within the preceding six hours.`
         : `${expiredPrefix}No matching direct or one-transfer scheduled trip was found within the next six hours at these exact stops. This is not proof that no service exists.`;
 
   return {

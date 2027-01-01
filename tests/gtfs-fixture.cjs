@@ -134,9 +134,16 @@ async function main() {
   assert.equal(transfer.options[0].arrival, '09:42');
   assert.equal(transfer.options[0].transferStopName, 'Stop C');
 
-  // Arrive By mode
+  // Arrive By mode (direct + one-transfer + message + carry-over)
   const arriveBy = await api.planTrip({ from: 'A', to: 'C', date: '2026-11-12', time: '09:30', mode: 'arrive' });
   assert.equal(arriveBy.options[0].arrival, '09:25');
+  assert.match(arriveBy.message, /arriving by 09:30/);
+  const arriveTransfer = await api.planTrip({ from: 'A', to: 'D', date: '2026-11-12', time: '09:45', mode: 'arrive' });
+  assert.equal(arriveTransfer.options[0].arrival, '09:42');
+  assert.equal(arriveTransfer.options[0].transfers, 1);
+  const arriveNone = await api.planTrip({ from: 'A', to: 'C', date: '2026-11-12', time: '08:00', mode: 'arrive' });
+  assert.equal(arriveNone.options.length, 0);
+  assert.match(arriveNone.message, /arrives by 08:00/);
 
   // GTFS post-midnight time (>24:00) on origin day
   const afterMid = await api.planTrip({ from: 'A', to: 'C', date: '2026-11-12', time: '23:40' });

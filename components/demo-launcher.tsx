@@ -39,9 +39,17 @@ export function DemoLauncher({ slug }: { slug: DemoSlug }) {
   const scrollToWorkspace = () => {
     const el = document.getElementById('app-workspace');
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
       el.focus({ preventScroll: true });
     }
+  };
+
+  const launchSample = () => {
+    persistMode('sample');
+    setStepIdx(0);
+    window.dispatchEvent(new CustomEvent('portfolio:try-sample', { detail: { slug } }));
+    scrollToWorkspace();
   };
 
   const activeStep = guide.steps[stepIdx] ?? guide.steps[0];
@@ -59,13 +67,13 @@ export function DemoLauncher({ slug }: { slug: DemoSlug }) {
             <Link href="/#work">← Portfolio</Link>
             <Link href={guide.caseStudyHref}>Case study</Link>
             <Link href={guide.mobileHref}>Mobile concept</Link>
-            {mode === 'collapsed' && (
+            {mode !== 'sample' && (
               <button
                 type="button"
                 className="dl-nav-btn"
                 onClick={() => persistMode('sample')}
               >
-                Explore Guide
+                Guide
               </button>
             )}
           </div>
@@ -84,30 +92,17 @@ export function DemoLauncher({ slug }: { slug: DemoSlug }) {
               <button
                 type="button"
                 className="dl-btn dl-btn--primary"
-                onClick={() => {
-                  persistMode('sample');
-                  scrollToWorkspace();
-                }}
+                onClick={launchSample}
               >
                 {guide.sampleLabel}
               </button>
               <button
                 type="button"
-                className="dl-btn"
-                onClick={() => {
-                  persistMode('collapsed');
-                  scrollToWorkspace();
-                }}
-              >
-                {guide.scratchLabel}
-              </button>
-              <button
-                type="button"
                 className="dl-btn dl-btn--quiet"
                 onClick={() => persistMode('collapsed')}
-                aria-label={`Dismiss ${guide.title} guide`}
+                aria-label={`Skip ${guide.title} guide`}
               >
-                Dismiss
+                Skip guide
               </button>
             </div>
           </div>
@@ -131,32 +126,40 @@ export function DemoLauncher({ slug }: { slug: DemoSlug }) {
             </div>
             <div className="dl-step-detail">
               <p>
-                <strong>Next step:</strong> {activeStep.tip}
+                <strong>Step {stepIdx + 1}:</strong> {activeStep.tip}
               </p>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="dl-step-actions">
+                <button
+                  type="button"
+                  className="dl-btn"
+                  style={{ minHeight: 32, padding: '4px 12px', fontSize: 12 }}
+                  onClick={launchSample}
+                >
+                  Load sample
+                </button>
                 {stepIdx < guide.steps.length - 1 ? (
                   <button
                     type="button"
                     className="dl-btn"
-                    style={{ minHeight: 30, padding: '4px 12px', fontSize: 12 }}
+                    style={{ minHeight: 32, padding: '4px 12px', fontSize: 12 }}
                     onClick={() => setStepIdx(stepIdx + 1)}
                   >
-                    Next tip →
+                    Next step →
                   </button>
                 ) : (
                   <button
                     type="button"
                     className="dl-btn"
-                    style={{ minHeight: 30, padding: '4px 12px', fontSize: 12 }}
+                    style={{ minHeight: 32, padding: '4px 12px', fontSize: 12 }}
                     onClick={() => setStepIdx(0)}
                   >
-                    Restart tips
+                    Restart
                   </button>
                 )}
                 <button
                   type="button"
                   className="dl-btn dl-btn--quiet"
-                  style={{ minHeight: 30, fontSize: 12 }}
+                  style={{ minHeight: 32, fontSize: 12 }}
                   onClick={() => persistMode('collapsed')}
                 >
                   Hide guide

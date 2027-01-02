@@ -1021,6 +1021,22 @@ export function RollApp() {
     state.albums.find((a) => !a.revealLocked) ?? state.albums[0] ?? null;
   const userUploadCount = state.photos.filter((p) => p.source === 'upload').length;
 
+  const trySampleRef = useRef<() => void>(() => {});
+  trySampleRef.current = () => {
+    if (featuredAlbum) {
+      openAlbum(featuredAlbum.id);
+      setStatus({ text: `Opened sample album "${featuredAlbum.title}" — your own albums were kept.` });
+    }
+  };
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const slug = (event as CustomEvent<{ slug?: string }>).detail?.slug;
+      if (slug === 'roll') trySampleRef.current();
+    };
+    window.addEventListener('portfolio:try-sample', handler);
+    return () => window.removeEventListener('portfolio:try-sample', handler);
+  }, []);
+
   return (
     <div className="roll-shell">
       {/* Desktop side rail */}

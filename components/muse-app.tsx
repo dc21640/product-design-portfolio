@@ -535,6 +535,28 @@ export function MuseApp() {
     go('studio');
   };
 
+  const trySampleRef = useRef<() => void>(() => {});
+  trySampleRef.current = () => {
+    const existingSample = boardsRef.current.find((b) => b.id === seedBoards[0].id);
+    if (existingSample) {
+      openStudio(existingSample.id);
+      notify(`Opened sample board "${existingSample.name}" in Studio — your own boards were kept.`);
+      return;
+    }
+    const freshSample = { ...seedBoards[0], createdAt: Date.now(), updatedAt: Date.now() };
+    setBoards((prev) => [...prev, freshSample]);
+    openStudio(freshSample.id);
+    notify(`Added sample board "${freshSample.name}" in Studio — your own boards were kept.`);
+  };
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const slug = (event as CustomEvent<{ slug?: string }>).detail?.slug;
+      if (slug === 'muse') trySampleRef.current();
+    };
+    window.addEventListener('portfolio:try-sample', handler);
+    return () => window.removeEventListener('portfolio:try-sample', handler);
+  }, []);
+
   const newBoard = (visualId?: string) => {
     const name = boardName.trim();
     if (!name) {

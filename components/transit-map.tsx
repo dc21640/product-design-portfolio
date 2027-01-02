@@ -345,7 +345,9 @@ export function TransitMap() {
       });
   }, [selectedStop, data, date, time, sample]);
 
-  async function loadSample() {
+  const pendingSamplePlanRef = useRef(false);
+
+  async function loadSample(autoPlan = false) {
     setSelectionNotice('');
     setSelectionAttempted(false);
     setLocationNote('');
@@ -360,7 +362,9 @@ export function TransitMap() {
     try {
       const res = await fetch('/api/transit/network?sample=1');
       if (!res.ok) throw Error('Sample unavailable');
-      setData(await res.json());
+      const nextData = await res.json();
+      if (autoPlan) pendingSamplePlanRef.current = true;
+      setData(nextData);
       setSample(true);
       setFrom('A');
       setTo('D');
@@ -377,11 +381,32 @@ export function TransitMap() {
         }
       });
     } catch {
+      pendingSamplePlanRef.current = false;
       setProblem('The sample could not load. Please retry.');
     } finally {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!pendingSamplePlanRef.current || !sample || !data) return;
+    if (from !== 'A' || to !== 'D' || !stopIndex.has('A') || !stopIndex.has('D')) return;
+    pendingSamplePlanRef.current = false;
+    void executePlan('A', 'D', '2026-11-12', '08:55', 'depart');
+  }, [sample, data, from, to, stopIndex]);
+
+  const trySampleRef = useRef<() => void>(() => {});
+  trySampleRef.current = () => {
+    void loadSample(true);
+  };
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const slug = (event as CustomEvent<{ slug?: string }>).detail?.slug;
+      if (slug === 'transitflow') trySampleRef.current();
+    };
+    window.addEventListener('portfolio:try-sample', handler);
+    return () => window.removeEventListener('portfolio:try-sample', handler);
+  }, []);
 
   // Initialize Leaflet map
   useEffect(() => {

@@ -463,10 +463,15 @@
 }
 
 .xp-photo-caption .xp-favorite {
-  font-size: 22px;
-  padding: 0 8px;
-  border: 0;
-  min-width: 40px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  min-width: auto;
+  min-height: 32px;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: transparent;
 }
 

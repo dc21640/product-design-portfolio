@@ -233,6 +233,12 @@
   margin: 0;
 }
 
+.dl-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .dl-note {
   margin: 0;
   font-size: 12px;

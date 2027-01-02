@@ -550,6 +550,25 @@ export function ExposureApp() {
     setMode('review');
   };
 
+  const trySampleRef = useRef<() => void>(() => {});
+  trySampleRef.current = () => {
+    setFilter('all');
+    setMinRating(0);
+    setSearch('');
+    setMode('library');
+    const demoFirst = photosRef.current.find((p) => p.source === 'demo') ?? photosRef.current[0];
+    if (demoFirst) setActiveId(demoFirst.id);
+    setNotice('Showing sample photos in Library — click any frame to rate (1–5), Pick (P), or Reject (X). Your own uploads were kept.');
+  };
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const slug = (event as CustomEvent<{ slug?: string }>).detail?.slug;
+      if (slug === 'exposure') trySampleRef.current();
+    };
+    window.addEventListener('portfolio:try-sample', handler);
+    return () => window.removeEventListener('portfolio:try-sample', handler);
+  }, []);
+
   const doImport = async (fileList: FileList | File[] | null) => {
     if (!fileList?.length) return;
     const all = Array.from(fileList);
@@ -1384,7 +1403,7 @@ export function ExposureApp() {
                                 aria-pressed={p.picked}
                                 onClick={() => togglePick(p)}
                               >
-                                {p.picked ? '♥' : '♡'}
+                                {p.picked ? '♥ Picked' : '♡ Pick'}
                               </button>
                             </div>
                           </article>
@@ -1475,7 +1494,7 @@ export function ExposureApp() {
                               aria-pressed={p.picked}
                               onClick={() => togglePick(p)}
                             >
-                              {p.picked ? '♥' : '♡'}
+                              {p.picked ? '♥ Picked' : '♡ Pick'}
                             </button>
                           </div>
                         </article>

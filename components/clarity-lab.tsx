@@ -659,6 +659,32 @@ export function ClarityLab() {
     pushSession(query, result);
   }
 
+  const loadSampleRef = useRef<() => void>(() => {});
+  loadSampleRef.current = () => {
+    const missing = withDefaults(exampleSources).filter((sample) => !docs.some((doc) => doc.id === sample.id));
+    if (missing.length > 0 && docs.length + missing.length <= CLARITY_MAX_SOURCES) {
+      updateDocs((prev) => [...prev, ...missing]);
+    }
+    const sampleQuestion = exampleQuestions[0].question;
+    setView('ask');
+    setSearchError('');
+    setQuestion(sampleQuestion);
+    // Run against available included docs + missing samples right away without overwriting user sources
+    const nextScope = [...includedDocs, ...missing];
+    if (!nextScope.length) return;
+    setNotice('Loaded fictional sample notes and ran an example search — your own sources were kept.');
+    void ask(undefined, 'evidence', sampleQuestion);
+  };
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const slug = (event as CustomEvent<{ slug?: string }>).detail?.slug;
+      if (slug === 'clarity-ai') loadSampleRef.current();
+    };
+    window.addEventListener('portfolio:try-sample', handler);
+    return () => window.removeEventListener('portfolio:try-sample', handler);
+  }, []);
+
   function loadSamples() {
     const missing = withDefaults(exampleSources).filter((sample) => !docs.some((doc) => doc.id === sample.id));
     if (docs.length + missing.length > CLARITY_MAX_SOURCES) {
@@ -1909,11 +1935,17 @@ export function ClarityLab() {
                     aria-pressed={doc.included !== false}
                     onClick={() => toggleSourceIncluded(doc.id)}
                     title={doc.included === false ? 'Include in search' : 'Exclude from search'}
+                    style={{ whiteSpace: 'nowrap', fontSize: 12 }}
                   >
-                    {doc.included === false ? '○' : '●'}
+                    {doc.included === false ? '○ Out' : '● In'}
                   </button>
-                  <button aria-label={`Remove ${doc.title}`} disabled={loading} onClick={() => removeSource(doc.id)}>
-                    ×
+                  <button
+                    aria-label={`Remove ${doc.title}`}
+                    disabled={loading}
+                    onClick={() => removeSource(doc.id)}
+                    style={{ whiteSpace: 'nowrap', fontSize: 12 }}
+                  >
+                    Remove
                   </button>
                 </div>
               ))}

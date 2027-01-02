@@ -1,0 +1,144 @@
+/* 30-second recruiter spec-sheet summary — Apple-style dark glass panel */
+.cs-summary-wrap {
+  position: relative;
+  background: #000;
+  padding: clamp(32px, 5vw, 56px) clamp(20px, 5vw, 48px) clamp(48px, 6vw, 76px);
+  z-index: 2;
+}
+
+.cs-summary {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(24px, 3.5vw, 40px);
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background:
+    radial-gradient(ellipse 68% 60% at 15% 0%, color-mix(in srgb, var(--cs-accent, #b5cabc) 14%, transparent), transparent 65%),
+    rgba(20, 21, 24, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+}
+
+.cs-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.cs-summary-eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cs-accent, #b5cabc);
+}
+
+.cs-summary-head h2 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  color: #f7f7f5;
+}
+
+.cs-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.cs-summary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f7f7f5;
+  background: rgba(255, 255, 255, 0.05);
+  transition: transform 180ms ease, background 180ms ease, border-color 180ms ease;
+}
+
+.cs-summary-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.cs-summary-btn--primary {
+  background: var(--cs-accent, #b5cabc);
+  border-color: var(--cs-accent, #b5cabc);
+  color: #0d0f11;
+}
+
+.cs-summary-btn--primary:hover {
+  background: #f7f7f5;
+  border-color: #f7f7f5;
+  color: #0d0f11;
+}
+
+.cs-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 24px;
+  margin: 24px 0 0;
+}
+
+.cs-summary-cell {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.cs-summary-cell dt {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--cs-accent, #b5cabc);
+}
+
+.cs-summary-cell dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.58;
+  color: #d7d7db;
+}
+
+@media (max-width: 900px) {
+  .cs-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .cs-summary-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .cs-summary-cell {
+    padding: 14px 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-summary-btn {
+    transition: none;
+  }
+}

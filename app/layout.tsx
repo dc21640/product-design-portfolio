@@ -11,14 +11,27 @@ import "./interview-ready.css";
 import "./hero-refinement.css";
 import "./portfolio-interactions.css";
 import "./portfolio-motion.css";
-import "leaflet/dist/leaflet.css";
 
 const portfolioFont = localFont({src:"../public/fonts/geist-latin.woff2",weight:"100 900",display:"swap",variable:"--font-portfolio",adjustFontFallback:"Arial"});
 
 export const metadata: Metadata = {
-  title: { default: `${site.name} — Product Design`, template: `%s — ${site.name}` },
-  description: "A selection of product design explorations by Daven Corrielus. Thoughtful interfaces, engineering, and emerging technology.",
-  openGraph: { title: `${site.name} — Product Design`, description: "Selected product design projects and interactive prototypes." },
+  metadataBase: new URL("https://product-design-portfolio-red.vercel.app"),
+  title: { default: `${site.name} — Product Design & Design Engineering`, template: `%s — ${site.name}` },
+  description:
+    "Product design and engineering portfolio of Daven Corrielus (Virginia Tech). Seeking Summer 2027 Product Design & Design Engineering internships.",
+  openGraph: {
+    type: "website",
+    siteName: site.name,
+    title: `${site.name} — Product Design & Design Engineering`,
+    description:
+      "Product design and engineering portfolio of Daven Corrielus. Interactive web apps, mobile concepts, and launch case studies.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${site.name} — Product Design & Design Engineering`,
+    description:
+      "Product design and engineering portfolio of Daven Corrielus. Seeking Summer 2027 internships.",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

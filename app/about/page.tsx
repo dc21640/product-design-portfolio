@@ -3,7 +3,11 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "@/components/icons";
 import { site } from "@/lib/site";
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = {
+  title: "About",
+  description:
+    "About Daven Corrielus — Virginia Tech Industrial Engineering (CS minor), photographer, and product designer seeking Summer 2027 internships.",
+};
 export default function About() {
   return <main id="main" tabIndex={-1} className="about-page shell">
     <Link className="back-link" href="/#work"><ArrowLeft size={17}/> Selected work</Link>

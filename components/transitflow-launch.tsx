@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight } from '@/components/icons';
+import { CaseStudySummary } from '@/components/case-study-summary';
 import { REAL_TRIP } from '@/lib/transit-launch-geometry';
 
 const STATEMENT_WORDS = [
@@ -318,7 +319,7 @@ export function TransitFlowLaunch() {
             <div className="tfl-device tfl-hero-device">
               <div className="tfl-device-bezel">
                 <img
-                  src="/launch/transitflow/live-workspace-2x.png"
+                  src="/launch/transitflow/live-workspace-2x.webp"
                   width={2880}
                   height={1800}
                   alt="TransitFlow dark-mode trip planner and Blacksburg published GTFS map."
@@ -334,6 +335,9 @@ export function TransitFlowLaunch() {
           </span>
         </section>
       </div>
+
+      {/* 30-SECOND RECRUITER SUMMARY */}
+      <CaseStudySummary slug="transitflow" />
 
       {/* 2. HIGHLIGHTS REEL */}
       <section
@@ -369,7 +373,7 @@ export function TransitFlowLaunch() {
             <article className="tfl-reel-slide" aria-label="Search highlight">
               <div className="tfl-reel-media tfl-reel-media--search">
                 <img
-                  src="/launch/transitflow/live-workspace-2x.png"
+                  src="/launch/transitflow/live-workspace-2x.webp"
                   alt="Real TransitFlow From and To stop search interface."
                   loading="lazy"
                 />
@@ -401,7 +405,7 @@ export function TransitFlowLaunch() {
             <article className="tfl-reel-slide" aria-label="Route highlight">
               <div className="tfl-reel-media tfl-reel-media--route">
                 <img
-                  src="/launch/transitflow/live-workspace-2x.png"
+                  src="/launch/transitflow/live-workspace-2x.webp"
                   alt="Blacksburg Transit published GTFS corridors over OpenStreetMap."
                   loading="lazy"
                 />
@@ -490,7 +494,7 @@ export function TransitFlowLaunch() {
                 </div>
                 <div className="tfl-phone-cutout">
                   <img
-                    src="/launch/transitflow/mobile-workspace-2x.png"
+                    src="/launch/transitflow/mobile-workspace-2x.webp"
                     alt="TransitFlow mobile web interface showing From and To controls."
                     loading="lazy"
                   />
@@ -581,7 +585,7 @@ export function TransitFlowLaunch() {
               {/* Map + Real GTFS SVG Layer */}
               <div className="tfl-film-map-layer" ref={filmMapRef}>
                 <img
-                  src="/launch/transitflow/live-workspace-2x.png"
+                  src="/launch/transitflow/live-workspace-2x.webp"
                   alt=""
                   className="tfl-film-map-backdrop"
                   aria-hidden="true"
@@ -742,12 +746,12 @@ export function TransitFlowLaunch() {
           <article className="tfl-mobile-frame">
             <p className="tfl-mobile-frame-step">01 · Choose stops</p>
             <h3>Pick stops by name or GTFS ID.</h3>
-            <img src="/launch/transitflow/mobile-workspace-2x.png" alt="TransitFlow mobile From and To stop search." loading="lazy" />
+            <img src="/launch/transitflow/mobile-workspace-2x.webp" alt="TransitFlow mobile From and To stop search." loading="lazy" />
           </article>
           <article className="tfl-mobile-frame">
             <p className="tfl-mobile-frame-step">02 · Published map</p>
             <h3>See Blacksburg routes in context.</h3>
-            <img src="/launch/transitflow/live-workspace-2x.png" alt="TransitFlow Blacksburg GTFS map view." loading="lazy" />
+            <img src="/launch/transitflow/live-workspace-2x.webp" alt="TransitFlow Blacksburg GTFS map view." loading="lazy" />
           </article>
           <article className="tfl-mobile-frame">
             <p className="tfl-mobile-frame-step">03 · Route geometry</p>
@@ -812,7 +816,7 @@ export function TransitFlowLaunch() {
 
             <div className="tfl-closer-stage" role="tabpanel" aria-live="polite">
               <img
-                src="/launch/transitflow/live-workspace-2x.png"
+                src="/launch/transitflow/live-workspace-2x.webp"
                 alt="Zoomed inspection of the live TransitFlow dark-mode interface."
                 className="tfl-closer-img"
                 style={closerImgStyle}
@@ -896,7 +900,7 @@ export function TransitFlowLaunch() {
           <div className="tfl-device tfl-handoff-device">
             <div className="tfl-device-bezel">
               <img
-                src="/launch/transitflow/live-workspace-2x.png"
+                src="/launch/transitflow/live-workspace-2x.webp"
                 width={2880}
                 height={1800}
                 alt="TransitFlow ready to launch in your browser."

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight } from '@/components/icons';
+import { CaseStudySummary } from '@/components/case-study-summary';
 import { LAUNCH_CONFIGS, type LaunchSlug } from '@/lib/launch-data';
 
 export function ProductLaunch({ slug }: { slug: LaunchSlug }) {
@@ -232,6 +233,9 @@ export function ProductLaunch({ slug }: { slug: LaunchSlug }) {
           </span>
         </section>
       </div>
+
+      {/* 30-SECOND RECRUITER SUMMARY */}
+      <CaseStudySummary slug={slug} />
 
       {/* 2. HIGHLIGHTS REEL */}
       <section

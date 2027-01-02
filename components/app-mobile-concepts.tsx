@@ -414,16 +414,16 @@ export const museMobileScreens: ConceptScreenDef[] = [
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <div style={{ height: 154, borderRadius: 8, overflow: 'hidden' }}>
-              <img src="/editorial/street-1.jpg" alt="" className="ms-img" />
+              <img src="/editorial/opt/street-1.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
             </div>
             <div style={{ height: 154, borderRadius: 8, overflow: 'hidden' }}>
-              <img src="/demo-media/poster-02.jpg" alt="" className="ms-img" />
+              <img src="/demo-media/poster-02.jpg" alt="" className="ms-img" loading="lazy" decoding="async" />
             </div>
             <div style={{ height: 150, borderRadius: 8, overflow: 'hidden' }}>
-              <img src="/demo-media/poster-04.jpg" alt="" className="ms-img" />
+              <img src="/demo-media/poster-04.jpg" alt="" className="ms-img" loading="lazy" decoding="async" />
             </div>
             <div style={{ height: 150, borderRadius: 8, overflow: 'hidden' }}>
-              <img src="/demo-media/photo-coffee.jpg" alt="" className="ms-img" />
+              <img src="/demo-media/photo-coffee.jpg" alt="" className="ms-img" loading="lazy" decoding="async" />
             </div>
           </div>
         </div>
@@ -445,7 +445,7 @@ export const museMobileScreens: ConceptScreenDef[] = [
       <div className="ms-pad" style={{ display: 'grid', gap: 9, flex: 1 }}>
         <span className="ms-muted">‹ Discover</span>
         <div style={{ height: 196, borderRadius: 12, overflow: 'hidden' }}>
-          <img src="/editorial/street-1.jpg" alt="" className="ms-img" />
+          <img src="/editorial/opt/street-1.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
         </div>
         <strong style={{ fontSize: 15 }}>Afternoon light</strong>
         <span className="ms-muted">Photography · warm, street, shadows</span>
@@ -493,16 +493,16 @@ export const museMobileScreens: ConceptScreenDef[] = [
           </div>
           <div className="ms-card-warm" style={{ display: 'grid', gap: 6 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3, height: 84, borderRadius: 8, overflow: 'hidden' }}>
-              <img src="/demo-media/photo-brick.jpg" alt="" className="ms-img" />
-              <img src="/demo-media/poster-04.jpg" alt="" className="ms-img" />
+              <img src="/demo-media/photo-brick.jpg" alt="" className="ms-img" loading="lazy" decoding="async" />
+              <img src="/demo-media/poster-04.jpg" alt="" className="ms-img" loading="lazy" decoding="async" />
             </div>
             <strong style={{ fontSize: 12 }}>Quiet structures</strong>
             <span className="ms-muted">4 images · 1 note</span>
           </div>
           <div className="ms-card-warm" style={{ display: 'grid', gap: 6 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3, height: 74, borderRadius: 8, overflow: 'hidden' }}>
-              <img src="/demo-media/photo-grass.jpg" alt="" className="ms-img" />
-              <img src="/demo-media/poster-02.jpg" alt="" className="ms-img" />
+              <img src="/demo-media/photo-grass.jpg" alt="" className="ms-img" loading="lazy" decoding="async" />
+              <img src="/demo-media/poster-02.jpg" alt="" className="ms-img" loading="lazy" decoding="async" />
             </div>
             <strong style={{ fontSize: 12 }}>Field textures</strong>
             <span className="ms-muted">3 images · 0 notes</span>
@@ -548,7 +548,7 @@ export const museMobileScreens: ConceptScreenDef[] = [
               boxShadow: '0 8px 18px rgba(0,0,0,0.12)',
             }}
           >
-            <img src="/demo-media/poster-04.jpg" alt="" className="ms-img" />
+            <img src="/demo-media/poster-04.jpg" alt="" className="ms-img" loading="lazy" decoding="async" />
           </div>
           <div
             style={{
@@ -620,15 +620,15 @@ export const exposureMobileScreens: ConceptScreenDef[] = [
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
             {[
-              '/editorial/street-1.jpg',
-              '/editorial/street-2.jpg',
-              '/editorial/street-3.jpg',
-              '/editorial/street-4.jpg',
-              '/editorial/street-5.jpg',
-              '/editorial/street-6.jpg',
+              '/editorial/opt/street-1.webp',
+              '/editorial/opt/street-2.webp',
+              '/editorial/opt/street-3.webp',
+              '/editorial/opt/street-4.webp',
+              '/editorial/opt/street-5.webp',
+              '/editorial/opt/street-6.webp',
             ].map((src, i) => (
               <div key={src} style={{ position: 'relative', height: 96, borderRadius: 6, overflow: 'hidden' }}>
-                <img src={src} alt="" className="ms-img" />
+                <img src={src} alt="" className="ms-img" loading="lazy" decoding="async" />
                 <span style={{ position: 'absolute', bottom: 4, right: 5, fontSize: 10, color: i < 2 ? '#e8c594' : '#fff' }}>
                   {i < 2 ? '♥' : '♡'}
                 </span>
@@ -657,7 +657,7 @@ export const exposureMobileScreens: ConceptScreenDef[] = [
           <span className="ms-muted">2 / 6</span>
         </div>
         <div style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
-          <img src="/editorial/street-2.jpg" alt="" style={{ width: '100%', height: 'auto', borderRadius: 4 }} />
+          <img src="/editorial/opt/street-2.webp" alt="" style={{ width: '100%', height: 'auto', borderRadius: 4 }} />
         </div>
         <div style={{ textAlign: 'center', fontSize: 13, letterSpacing: 4, color: '#e8c594' }}>★★★★☆</div>
         <div className="ms-row">
@@ -680,13 +680,13 @@ export const exposureMobileScreens: ConceptScreenDef[] = [
           <span className="ms-muted">Done</span>
         </div>
         <div style={{ flex: 1, borderRadius: 8, overflow: 'hidden', border: '2px solid #e8c594', position: 'relative' }}>
-          <img src="/editorial/street-1.jpg" alt="" className="ms-img" />
+          <img src="/editorial/opt/street-1.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
           <span className="ms-pill ms-pill-exposure" style={{ position: 'absolute', bottom: 6, right: 6 }}>
             Keep A
           </span>
         </div>
         <div style={{ flex: 1, borderRadius: 8, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.16)', position: 'relative' }}>
-          <img src="/editorial/street-3.jpg" alt="" className="ms-img" />
+          <img src="/editorial/opt/street-3.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
           <span className="ms-pill" style={{ position: 'absolute', bottom: 6, right: 6, background: 'rgba(0,0,0,0.65)' }}>
             Keep B
           </span>
@@ -706,7 +706,7 @@ export const exposureMobileScreens: ConceptScreenDef[] = [
           Client preview · Local only
         </span>
         <div style={{ height: 185, borderRadius: 8, overflow: 'hidden' }}>
-          <img src="/editorial/street-5.jpg" alt="" className="ms-img" />
+          <img src="/editorial/opt/street-5.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
         </div>
         <strong style={{ fontSize: 12 }}>street_005.jpg</strong>
         <div className="ms-row">

@@ -41,9 +41,9 @@ export const rollScreens: ConceptScreenDef[] = [
     render: () => (
       <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column' }}>
         <img
-          src="/editorial/street-2.jpg"
+          src="/editorial/opt/street-2.webp"
           alt=""
-          className="ms-img"
+          className="ms-img" loading="lazy" decoding="async"
           style={{ position: 'absolute', inset: 0, filter: 'brightness(0.68)' }}
         />
         <div
@@ -81,7 +81,7 @@ export const rollScreens: ConceptScreenDef[] = [
             <span className="ms-pill ms-pill-roll">+ New</span>
           </div>
           <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', height: 196 }}>
-            <img src="/editorial/street-5.jpg" alt="" className="ms-img" />
+            <img src="/editorial/opt/street-5.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
             <div
               style={{
                 position: 'absolute',
@@ -104,12 +104,12 @@ export const rollScreens: ConceptScreenDef[] = [
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {[
-              { img: '/editorial/street-4.jpg', name: 'Friday Night', count: '19 photos' },
-              { img: '/editorial/street-6.jpg', name: 'Sunday Walk', count: '11 photos' },
+              { img: '/editorial/opt/street-4.webp', name: 'Friday Night', count: '19 photos' },
+              { img: '/editorial/opt/street-6.webp', name: 'Sunday Walk', count: '11 photos' },
             ].map((a) => (
               <div key={a.name} className="ms-card" style={{ padding: 6 }}>
                 <div style={{ height: 82, borderRadius: 8, overflow: 'hidden', marginBottom: 6 }}>
-                  <img src={a.img} alt="" className="ms-img" />
+                  <img src={a.img} alt="" className="ms-img" loading="lazy" decoding="async" />
                 </div>
                 <div style={{ fontSize: 10, fontWeight: 600 }}>{a.name}</div>
                 <div className="ms-muted" style={{ fontSize: 9 }}>{a.count}</div>
@@ -135,7 +135,7 @@ export const rollScreens: ConceptScreenDef[] = [
           <span style={{ fontSize: 11, color: '#e9a16b', fontWeight: 600 }}>Create</span>
         </div>
         <div style={{ height: 118, borderRadius: 14, overflow: 'hidden', position: 'relative' }}>
-          <img src="/editorial/street-1.jpg" alt="" className="ms-img" />
+          <img src="/editorial/opt/street-1.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
           <span
             className="ms-pill"
             style={{ position: 'absolute', right: 8, bottom: 8, background: 'rgba(18,17,16,0.82)' }}
@@ -254,10 +254,10 @@ export const rollScreens: ConceptScreenDef[] = [
             <span className="ms-pill">Jae</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
-            {['/editorial/street-1.jpg', '/editorial/street-3.jpg', '/editorial/street-4.jpg', '/editorial/street-5.jpg'].map(
+            {['/editorial/opt/street-1.webp', '/editorial/opt/street-3.webp', '/editorial/opt/street-4.webp', '/editorial/opt/street-5.webp'].map(
               (src) => (
                 <div key={src} style={{ height: 104, borderRadius: 8, overflow: 'hidden' }}>
-                  <img src={src} alt="" className="ms-img" />
+                  <img src={src} alt="" className="ms-img" loading="lazy" decoding="async" />
                 </div>
               )
             )}
@@ -283,18 +283,18 @@ export const rollScreens: ConceptScreenDef[] = [
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
           {[
-            { src: '/editorial/street-1.jpg', on: true },
-            { src: '/editorial/street-2.jpg', on: false },
-            { src: '/editorial/street-3.jpg', on: true },
-            { src: '/editorial/street-4.jpg', on: false },
-            { src: '/editorial/street-5.jpg', on: true },
-            { src: '/editorial/street-6.jpg', on: false },
+            { src: '/editorial/opt/street-1.webp', on: true },
+            { src: '/editorial/opt/street-2.webp', on: false },
+            { src: '/editorial/opt/street-3.webp', on: true },
+            { src: '/editorial/opt/street-4.webp', on: false },
+            { src: '/editorial/opt/street-5.webp', on: true },
+            { src: '/editorial/opt/street-6.webp', on: false },
             { src: '/demo-media/photo-coffee.jpg', on: false },
             { src: '/demo-media/photo-camera.jpg', on: false },
             { src: '/demo-media/photo-brick.jpg', on: false },
           ].map((item, i) => (
             <div key={item.src} style={{ position: 'relative', aspectRatio: '1', borderRadius: 6, overflow: 'hidden' }}>
-              <img src={item.src} alt="" className="ms-img" style={{ opacity: item.on ? 1 : 0.72 }} />
+              <img src={item.src} alt="" className="ms-img" loading="lazy" decoding="async" style={{ opacity: item.on ? 1 : 0.72 }} />
               <span
                 style={{
                   position: 'absolute',
@@ -336,7 +336,7 @@ export const rollScreens: ConceptScreenDef[] = [
     theme: 'roll',
     render: () => (
       <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', background: '#080807' }}>
-        <img src="/editorial/street-4.jpg" alt="" className="ms-img" style={{ position: 'absolute', inset: 0 }} />
+        <img src="/editorial/opt/street-4.webp" alt="" className="ms-img" loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0 }} />
         <div
           style={{
             position: 'relative',
@@ -425,7 +425,7 @@ export const rollScreens: ConceptScreenDef[] = [
             border: '2px solid rgba(255,255,255,0.2)',
           }}
         >
-          <img src="/editorial/street-5.jpg" alt="" className="ms-img" style={{ filter: 'blur(7px) brightness(0.75)' }} />
+          <img src="/editorial/opt/street-5.webp" alt="" className="ms-img" loading="lazy" decoding="async" style={{ filter: 'blur(7px) brightness(0.75)' }} />
         </div>
         <div style={{ fontSize: 9, letterSpacing: '0.18em', color: '#e9a16b', textTransform: 'uppercase' }}>
           Roll developed
@@ -459,14 +459,14 @@ export const rollScreens: ConceptScreenDef[] = [
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1.25fr 0.75fr', gap: 6, height: 150 }}>
           <div style={{ borderRadius: 10, overflow: 'hidden' }}>
-            <img src="/editorial/street-2.jpg" alt="" className="ms-img" />
+            <img src="/editorial/opt/street-2.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
           </div>
           <div style={{ display: 'grid', gap: 6 }}>
             <div style={{ borderRadius: 8, overflow: 'hidden' }}>
-              <img src="/editorial/street-1.jpg" alt="" className="ms-img" />
+              <img src="/editorial/opt/street-1.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
             </div>
             <div style={{ borderRadius: 8, overflow: 'hidden' }}>
-              <img src="/editorial/street-6.jpg" alt="" className="ms-img" />
+              <img src="/editorial/opt/street-6.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
             </div>
           </div>
         </div>
@@ -544,7 +544,7 @@ export const rollScreens: ConceptScreenDef[] = [
         }}
       >
         <div style={{ height: 116, borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.14)' }}>
-          <img src="/editorial/street-5.jpg" alt="" className="ms-img" />
+          <img src="/editorial/opt/street-5.webp" alt="" className="ms-img" loading="lazy" decoding="async" />
         </div>
         <div style={{ fontSize: 9, letterSpacing: '0.16em', color: '#e9a16b', textTransform: 'uppercase' }}>
           Private invitation

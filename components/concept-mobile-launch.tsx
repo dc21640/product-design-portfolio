@@ -107,7 +107,7 @@ const CONFIGS: Record<AdaptationSlug, LaunchCfg> = {
     slug: 'transitflow',
     name: 'TransitFlow',
     tagline: 'Bottom-sheet trips across Blacksburg.',
-    conceptBadge: 'Concept mockups (synthetic sample timetable) · live GTFS at /lab/transitflow',
+    conceptBadge: 'Concept mockups (synthetic sample timetable) · published GTFS at /lab/transitflow',
     theme: 'transit',
     accent: '#52c4a0',
     accentGlow: 'rgba(82, 196, 160, 0.34)',

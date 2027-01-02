@@ -31,7 +31,7 @@ const REVEALS = [
     slug: 'transitflow',
     name: 'TransitFlow',
     line: 'Bottom-sheet trips across Blacksburg.',
-    meta: 'Concept mockups (synthetic sample timetable) · Live GTFS at /lab/transitflow',
+    meta: 'Concept mockups (synthetic sample timetable) · Published GTFS at /lab/transitflow',
     accent: '#52c4a0',
     glow: 'rgba(82, 196, 160, 0.28)',
     onAccent: '#061511',

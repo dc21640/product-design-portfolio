@@ -1158,3 +1158,210 @@
     margin-inline: 16px;
   }
 }
+
+/* Import progress bar for large (500-photo) batches */
+.xp-import-progress {
+  margin: 0 24px 14px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--xp-surface);
+  border: 1px solid var(--xp-line);
+}
+
+.xp-import-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.xp-import-head strong {
+  margin-right: auto;
+}
+
+.xp-import-head button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.xp-import-track {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.xp-import-fill {
+  height: 100%;
+  background: #d8a27a;
+  transition: width 140ms linear;
+}
+
+/* Virtualized grid for 500+ photographs */
+.xp-virtual-host {
+  padding: 0 24px 32px;
+}
+
+.xp-virtual-spacer {
+  position: relative;
+  width: 100%;
+}
+
+.xp-grid-virtual {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 0 !important;
+  display: grid;
+}
+
+.xp-photo-virtual {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.xp-photo-virtual .xp-photo-open {
+  flex: 1;
+  min-height: 0;
+}
+
+.xp-photo-virtual .xp-photo-open img {
+  width: 100%;
+  height: 100%;
+}
+
+/* Suggest-only duplicate / burst / sharpness flags */
+.xp-flag-row {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.xp-flag-pill {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: rgba(20, 20, 22, 0.86);
+  color: #f3ede4;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.xp-flag-blur {
+  background: rgba(94, 62, 24, 0.9);
+  border-color: rgba(242, 189, 108, 0.55);
+  color: #ffefd0;
+}
+
+.xp-suggest-banner {
+  margin: 0 24px 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(216, 162, 122, 0.35);
+  background: rgba(216, 162, 122, 0.08);
+  font-size: 12px;
+  color: #e9dfd3;
+}
+
+.xp-info-flag {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(216, 162, 122, 0.35);
+  background: rgba(216, 162, 122, 0.1);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 2–4 pane synced Compare mode */
+.xp-compare-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.xp-compare-sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: rgba(20, 20, 22, 0.88);
+  border: 1px solid var(--xp-line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.xp-compare-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xp-compare-counts button {
+  min-height: 32px;
+  min-width: 34px;
+  padding: 4px 8px;
+}
+
+.xp-compare-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.xp-compare-grid.xp-compare-3,
+.xp-compare-grid.xp-compare-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.xp-compare-viewport {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0d0d0f;
+}
+
+.xp-compare-viewport img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+@media (max-width: 640px) {
+  .xp-virtual-host,
+  .xp-import-progress,
+  .xp-suggest-banner {
+    margin-inline: 16px;
+    padding-inline: 0;
+  }
+
+  .xp-import-progress,
+  .xp-suggest-banner {
+    padding-inline: 12px;
+  }
+
+  .xp-compare-grid.xp-compare-3,
+  .xp-compare-grid.xp-compare-4 {
+    grid-template-columns: 1fr;
+  }
+}

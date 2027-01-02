@@ -60,11 +60,23 @@ export const seedBoards: MuseBoard[] = [
 ];
 
 export type ReviewState = 'pending'|'approved'|'revisions';
+export type PhotoExif = {
+  captureTime?: string;
+  captureMs?: number;
+  lens?: string;
+  shutter?: string;
+  aperture?: string;
+  iso?: number;
+  focalLength?: string;
+  camera?: string;
+};
+
 export type Photo = {
-  id:string; name:string; src:string; source:'demo'|'upload';
+  id:string; name:string; src:string; thumbSrc?:string; source:'demo'|'upload';
   rating:number; picked:boolean; review:ReviewState;
   caption:string; comment:string; credit?:string; width?:number; height?:number;
   rejected?:boolean; inProofing?:boolean; size?:number;
+  exif?:PhotoExif; dhash?:string; sharpness?:number; hasThumb?:boolean;
 };
 export const seedPhotos:Photo[] = editorialVisuals.map((v,i)=>({
   id:`editorial-${i+1}`,name:`street_${String(i+1).padStart(3,'0')}.jpg`,src:v.src,source:'demo',rating:0,picked:false,review:'pending',caption:v.title,width:v.width,height:v.height,comment:'',credit:v.credit,

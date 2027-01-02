@@ -5,17 +5,27 @@ import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { zipSync, strToU8 } from 'fflate';
 import { Photo, seedPhotos } from '@/lib/creative-data';
-import { deletePhoto, getPhoto, putPhoto } from '@/lib/photo-vault';
-import { buildManifestCsv, formatBytes, sanitizePhotos, uniqueFilename } from '@/lib/exposure-helpers';
+import { deletePhoto, getPhoto, getThumb, isQuotaError, putPhoto, putPhotoBatch } from '@/lib/photo-vault';
+import {
+  buildManifestCsv,
+  buildSessionBackup,
+  formatBytes,
+  parseSessionBackup,
+  sanitizePhotos,
+  uniqueFilename,
+} from '@/lib/exposure-helpers';
+import { analyzeShoot } from '@/lib/exposure-analysis';
 
 type Mode='library'|'review'|'delivery'|'proofing';
-type Filter = 'all' | 'picked' | 'rejected' | 'unrated' | 'approved' | 'changes';
+type Filter = 'all' | 'picked' | 'rejected' | 'unrated' | 'approved' | 'changes' | 'duplicates' | 'blurry';
 type SaveState = 'idle' | 'saved' | 'error';
 
 const KEY = 'exposure-studio-v1';
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif']);
-const MAX_BATCH = 40;
+const MAX_BATCH = 600;
 const MAX_FILE_BYTES = 24 * 1024 * 1024;
+const UNDO_LIMIT = 40;
+const VIRTUAL_THRESHOLD = 36;
 
 const makeId = () =>
   typeof crypto !== 'undefined' && crypto.randomUUID
@@ -43,7 +53,12 @@ export function ExposureApp() {
   const [zoom, setZoom] = useState(1);
   const [reviewSelected, setReviewSelected] = useState(false);
   const [compareMode, setCompareMode] = useState(false);
-  const [compareId, setCompareId] = useState<string | null>(null);
+  const [compareCount, setCompareCount] = useState<2 | 3 | 4>(2);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareZoom, setCompareZoom] = useState(1);
+  const [comparePan, setComparePan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [autoAdvance, setAutoAdvance] = useState(false);
+  const [undoStack, setUndoStack] = useState<Photo[][]>([]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [clientPreview, setClientPreview] = useState(false);
   const [clientIndex, setClientIndex] = useState(0);
@@ -61,15 +76,24 @@ export function ExposureApp() {
   const [ready, setReady] = useState(false);
   const [working, setWorking] = useState(false);
   const [importProgress, setImportProgress] = useState('');
+  const [importPct, setImportPct] = useState(0);
   const [dropActive, setDropActive] = useState(false);
   const [brokenIds, setBrokenIds] = useState<Set<string>>(() => new Set());
+  const [gridMetrics, setGridMetrics] = useState({ width: 1200, top: 0, scrollY: 0, vh: 900 });
 
   const touchX = useRef(0);
+  const panDragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  const cancelImportRef = useRef(false);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  const gridContainerRef = useRef<HTMLDivElement>(null);
   const reviewRef = useRef<HTMLElement>(null);
   const filmstripRef = useRef<HTMLDivElement>(null);
   const uploader = useRef<HTMLInputElement>(null);
+  const sessionRestoreRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDetailsElement>(null);
   const blobUrls = useRef<Map<string, string>>(new Map());
+  const thumbUrls = useRef<Map<string, string>>(new Map());
 
   const markBroken = useCallback((pId: string) => {
     setBrokenIds((prev) => {
@@ -89,6 +113,8 @@ export function ExposureApp() {
       ? (photos.find((p) => p.id === activeId && p.picked) ?? photos.find((p) => p.picked))
       : (photos.find((p) => p.id === activeId) ?? photos[0]);
 
+  const analysis = useMemo(() => analyzeShoot(photos), [photos]);
+
   const counts = useMemo(
     () => ({
       total: photos.length,
@@ -96,6 +122,8 @@ export function ExposureApp() {
       rejected: photos.filter((p) => p.rejected).length,
       unrated: photos.filter((p) => p.rating === 0).length,
       reviewed: photos.filter((p) => p.rating > 0).length,
+      duplicates: analysis.duplicatePhotoIds.size,
+      blurry: analysis.blurFlags.size,
       proofing: photos.filter((p) => isInProofing(p)).length,
       approved: photos.filter((p) => p.review === 'approved').length,
       revisions: photos.filter((p) => p.review === 'revisions').length,
@@ -105,7 +133,7 @@ export function ExposureApp() {
         .filter((p) => p.picked && (!excludeRejected || !p.rejected))
         .reduce((sum, p) => sum + (p.size ?? 0), 0),
     }),
-    [photos, excludeRejected]
+    [photos, excludeRejected, analysis]
   );
 
   const visible = useMemo(() => {
@@ -116,8 +144,10 @@ export function ExposureApp() {
       if (filter === 'unrated' && p.rating !== 0) return false;
       if (filter === 'approved' && p.review !== 'approved') return false;
       if (filter === 'changes' && p.review !== 'revisions') return false;
+      if (filter === 'duplicates' && !analysis.duplicatePhotoIds.has(p.id)) return false;
+      if (filter === 'blurry' && !analysis.blurFlags.has(p.id)) return false;
       if (minRating > 0 && p.rating < minRating) return false;
-      return `${p.name} ${p.caption} ${p.comment}`.toLowerCase().includes(query);
+      return `${p.name} ${p.caption} ${p.comment} ${p.exif?.lens ?? ''} ${p.exif?.camera ?? ''}`.toLowerCase().includes(query);
     });
     const statusOrder = (p: Photo) => (p.picked ? 0 : p.rejected ? 3 : p.review === 'approved' ? 1 : 2);
     return list.sort((a, b) =>
@@ -129,7 +159,7 @@ export function ExposureApp() {
             ? statusOrder(a) - statusOrder(b)
             : 0
     );
-  }, [photos, filter, minRating, search, sort]);
+  }, [photos, filter, minRating, search, sort, analysis]);
 
   const focusPhotos = reviewSelected ? photos.filter((p) => p.picked) : visible.length ? visible : photos;
   const proofingPhotos = useMemo(() => photos.filter((p) => isInProofing(p)), [photos]);
@@ -138,10 +168,29 @@ export function ExposureApp() {
     [photos, excludeRejected]
   );
 
-  // Restore saved metadata + real IndexedDB blobs safely
+  // Track container width & scroll for smooth 500-photo row virtualization
+  useEffect(() => {
+    if (mode !== 'library') return;
+    const measure = () => {
+      const el = gridContainerRef.current;
+      const top = el ? el.getBoundingClientRect().top + window.scrollY : 0;
+      const width = el ? el.clientWidth : Math.max(320, window.innerWidth - 48);
+      setGridMetrics({ width, top, scrollY: window.scrollY, vh: window.innerHeight });
+    };
+    measure();
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+    };
+  }, [mode, visible.length, thumbSize]);
+
+  // Restore saved metadata + real IndexedDB blobs/thumbnails safely (backward-compatible)
   useEffect(() => {
     let canceled = false;
     const urls = blobUrls.current;
+    const tUrls = thumbUrls.current;
     (async () => {
       let restored: Photo[] = seedPhotos;
       let metadataInvalid = false;
@@ -167,7 +216,13 @@ export function ExposureApp() {
         restored.map(async (p) => {
           if (p.source === 'demo') return p;
           try {
-            const blob = await getPhoto(p.id);
+            const thumb = p.hasThumb ? await getThumb(p.id) : null;
+            const blob = thumb ? null : await getPhoto(p.id);
+            if (thumb) {
+              const tUrl = URL.createObjectURL(thumb);
+              tUrls.set(p.id, tUrl);
+              return { ...p, src: '', thumbSrc: tUrl };
+            }
             if (blob) {
               const url = URL.createObjectURL(blob);
               urls.set(p.id, url);
@@ -190,19 +245,53 @@ export function ExposureApp() {
       canceled = true;
       urls.forEach((u) => URL.revokeObjectURL(u));
       urls.clear();
+      tUrls.forEach((u) => URL.revokeObjectURL(u));
+      tUrls.clear();
     };
   }, []);
+
+  // Lazily hydrate full-resolution original blob from IndexedDB when opening Review/Compare/Client preview
+  const ensureOriginalUrl = useCallback(async (photo: Photo): Promise<string> => {
+    if (photo.source === 'demo' || photo.src) return photo.src;
+    const cached = blobUrls.current.get(photo.id);
+    if (cached) return cached;
+    try {
+      const blob = await getPhoto(photo.id);
+      if (!blob) return photo.thumbSrc ?? '';
+      const url = URL.createObjectURL(blob);
+      blobUrls.current.set(photo.id, url);
+      setPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, src: url, size: p.size ?? blob.size } : p)));
+      return url;
+    } catch {
+      return photo.thumbSrc ?? '';
+    }
+  }, []);
+
+  useEffect(() => {
+    if (mode !== 'review' && !(mode === 'proofing' && clientPreview)) return;
+    if (active && active.source === 'upload' && !active.src) void ensureOriginalUrl(active);
+    if (compareMode) {
+      for (const cid of compareIds) {
+        const target = photosRef.current.find((p) => p.id === cid);
+        if (target && target.source === 'upload' && !target.src) void ensureOriginalUrl(target);
+      }
+    }
+  }, [mode, clientPreview, active, compareMode, compareIds, ensureOriginalUrl]);
 
   // Synchronous metadata autosave so rapid reloads never lose the last decision
   useEffect(() => {
     if (!ready) return;
     try {
-      const metadata = photos.map((p) => (p.source === 'upload' ? { ...p, src: '' } : p));
+      const metadata = photos.map((p) => (p.source === 'upload' ? { ...p, src: '', thumbSrc: undefined } : p));
       localStorage.setItem(KEY, JSON.stringify(metadata));
       setSaveState('saved');
-    } catch {
+    } catch (err) {
       setSaveState('error');
-      setNotice('Your browser could not save image metadata. Export your selection to keep a record.');
+      setNotice(
+        isQuotaError(err)
+          ? 'Browser storage is full — metadata could not be saved. Back up your session JSON and remove unused uploads.'
+          : 'Your browser could not save image metadata. Back up your session to keep a record.'
+      );
     }
   }, [photos, ready]);
 
@@ -244,43 +333,105 @@ export function ExposureApp() {
     current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeId, mode]);
 
-  const mutate = useCallback((pId: string, changes: Partial<Photo>, feedback?: string) => {
-    setPhotos((prev) => prev.map((p) => (p.id === pId ? { ...p, ...changes } : p)));
-    if (feedback) announce(feedback);
+  const pushUndo = useCallback((snapshot: Photo[]) => {
+    setUndoStack((prev) => [...prev.slice(-(UNDO_LIMIT - 1)), snapshot]);
+  }, []);
+
+  const undoAction = useCallback(() => {
+    setUndoStack((prev) => {
+      const last = prev.at(-1);
+      if (!last) return prev;
+      setPhotos(last);
+      setNotice('Undid last change.');
+      announce('Undid last change.');
+      return prev.slice(0, -1);
+    });
   }, [announce]);
 
-  const togglePick = useCallback((p: Photo) => {
-    const next = !p.picked;
-    mutate(p.id, { picked: next, ...(next ? { rejected: false } : {}) }, next ? `Selected ${p.name}` : `Removed ${p.name} from selection`);
-  }, [mutate]);
-
-  const toggleReject = useCallback((p: Photo) => {
-    const next = !p.rejected;
-    mutate(p.id, { rejected: next, ...(next ? { picked: false } : {}) }, next ? `Rejected ${p.name}` : `Restored ${p.name}`);
-  }, [mutate]);
-
-  const setRating = useCallback((p: Photo, rating: number) => {
-    const safe = Math.max(0, Math.min(5, rating));
-    mutate(p.id, { rating: safe }, safe ? `Rated ${p.name} ${safe} star${safe === 1 ? '' : 's'}` : `Cleared rating for ${p.name}`);
-  }, [mutate]);
-
-  const toggleProofing = useCallback((p: Photo) => {
-    const next = !isInProofing(p);
-    mutate(p.id, { inProofing: next }, next ? `Added ${p.name} to proofing` : `Removed ${p.name} from proofing`);
-  }, [mutate]);
+  const mutate = useCallback(
+    (pId: string, changes: Partial<Photo>, feedback?: string) => {
+      pushUndo(photosRef.current);
+      setPhotos((prev) => prev.map((p) => (p.id === pId ? { ...p, ...changes } : p)));
+      if (feedback) announce(feedback);
+    },
+    [announce, pushUndo]
+  );
 
   const shift = useCallback(
     (step: number) => {
       if (!focusPhotos.length) return;
       const i = focusPhotos.findIndex((p) => p.id === active?.id);
-      const nextPhoto = focusPhotos[(i + step + focusPhotos.length) % focusPhotos.length];
+      const nextIdx = (i + step + focusPhotos.length) % focusPhotos.length;
+      const nextPhoto = focusPhotos[nextIdx];
       if (nextPhoto) {
         setActiveId(nextPhoto.id);
         setZoom(1);
-        announce(`${nextPhoto.name} (${((i + step + focusPhotos.length) % focusPhotos.length) + 1} of ${focusPhotos.length})`);
+        setComparePan({ x: 0, y: 0 });
+        announce(`${nextPhoto.name} (${nextIdx + 1} of ${focusPhotos.length})`);
       }
     },
     [focusPhotos, active?.id, announce]
+  );
+
+  const togglePick = useCallback(
+    (p: Photo) => {
+      const next = !p.picked;
+      mutate(
+        p.id,
+        { picked: next, ...(next ? { rejected: false } : {}) },
+        next ? `Selected ${p.name}` : `Removed ${p.name} from selection`
+      );
+      if (mode === 'review' && autoAdvance && next) shift(1);
+    },
+    [mutate, mode, autoAdvance, shift]
+  );
+
+  const toggleReject = useCallback(
+    (p: Photo) => {
+      const next = !p.rejected;
+      mutate(
+        p.id,
+        { rejected: next, ...(next ? { picked: false } : {}) },
+        next ? `Rejected ${p.name}` : `Restored ${p.name}`
+      );
+      if (mode === 'review' && autoAdvance && next) shift(1);
+    },
+    [mutate, mode, autoAdvance, shift]
+  );
+
+  const setRating = useCallback(
+    (p: Photo, rating: number) => {
+      const safe = Math.max(0, Math.min(5, rating));
+      mutate(
+        p.id,
+        { rating: safe },
+        safe ? `Rated ${p.name} ${safe} star${safe === 1 ? '' : 's'}` : `Cleared rating for ${p.name}`
+      );
+      if (mode === 'review' && autoAdvance && safe > 0) shift(1);
+    },
+    [mutate, mode, autoAdvance, shift]
+  );
+
+  const toggleProofing = useCallback(
+    (p: Photo) => {
+      const next = !isInProofing(p);
+      mutate(p.id, { inProofing: next }, next ? `Added ${p.name} to proofing` : `Removed ${p.name} from proofing`);
+    },
+    [mutate]
+  );
+
+  const openCompareMode = useCallback(
+    (desiredCount?: 2 | 3 | 4) => {
+      if (!active) return;
+      const count = desiredCount ?? compareCount;
+      setCompareCount(count);
+      const others = focusPhotos.filter((p) => p.id !== active.id).slice(0, count - 1).map((p) => p.id);
+      setCompareIds([active.id, ...others]);
+      setCompareZoom(1);
+      setComparePan({ x: 0, y: 0 });
+      setCompareMode(true);
+    },
+    [active, compareCount, focusPhotos]
   );
 
   // Keyboard culling shortcuts (never hijacks typing inside inputs/textareas/selects)
@@ -305,11 +456,30 @@ export function ExposureApp() {
         setShortcutsOpen((v) => !v);
         return;
       }
-      if (e.key === 'ArrowRight') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undoAction();
+        return;
+      }
+      if (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'u') {
+        e.preventDefault();
+        undoAction();
+        return;
+      }
+      if (e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setAutoAdvance((v) => {
+          const next = !v;
+          announce(next ? 'Auto-advance enabled' : 'Auto-advance disabled');
+          return next;
+        });
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key.toLowerCase() === 'j') {
         e.preventDefault();
         shift(1);
       }
-      if (e.key === 'ArrowLeft') {
+      if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'k') {
         e.preventDefault();
         shift(-1);
       }
@@ -328,20 +498,14 @@ export function ExposureApp() {
           toggleReject(active);
         } else if (e.key.toLowerCase() === 'c') {
           e.preventDefault();
-          setCompareMode((v) => {
-            const next = !v;
-            if (next && !compareId) {
-              const other = focusPhotos.find((p) => p.id !== active.id);
-              setCompareId(other?.id ?? null);
-            }
-            return next;
-          });
+          if (compareMode) setCompareMode(false);
+          else openCompareMode();
         }
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [mode, active, compareMode, compareId, focusPhotos, shortcutsOpen, shift, setRating, togglePick, toggleReject]);
+  }, [mode, active, compareMode, shortcutsOpen, shift, setRating, togglePick, toggleReject, undoAction, announce, openCompareMode]);
 
   // Focus trap & scroll lock inside Review dialog
   useEffect(() => {
@@ -389,61 +553,169 @@ export function ExposureApp() {
   const doImport = async (fileList: FileList | File[] | null) => {
     if (!fileList?.length) return;
     const all = Array.from(fileList);
-    const allowed = all.filter((f) => ALLOWED_TYPES.has(f.type)).slice(0, MAX_BATCH);
+    const typed = all.filter((f) => ALLOWED_TYPES.has(f.type) || /\.(jpe?g|png|webp|avif|gif)$/i.test(f.name));
+    const allowed = typed.slice(0, MAX_BATCH);
     if (!allowed.length) {
       setNotice('The browser could not store those files. Choose JPG, PNG, WebP, AVIF or GIF photographs.');
       if (uploader.current) uploader.current.value = '';
       return;
     }
 
+    cancelImportRef.current = false;
     setWorking(true);
-    const existingNames = new Set(photos.map((p) => p.name.toLowerCase()));
-    const imported: Photo[] = [];
+    setImportPct(0);
+    setImportProgress(`Importing 0 of ${allowed.length}…`);
+    const existingNames = new Set(photosRef.current.map((p) => p.name.toLowerCase()));
+    const total = allowed.length;
+    let importedCount = 0;
     let skippedOversize = 0;
     let skippedCorrupt = 0;
-    const skippedUnsupported = all.length - Math.min(all.filter((f) => ALLOWED_TYPES.has(f.type)).length, MAX_BATCH);
+    let quotaHit = false;
+    const skippedUnsupported = all.length - typed.length + Math.max(0, typed.length - MAX_BATCH);
+
+    // Spawn a small Web Worker pool so 500 JPEGs decode + generate thumbnails off the main thread
+    const poolSize = typeof Worker !== 'undefined' ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 4, total)) : 0;
+    const workers: Worker[] = [];
+    for (let w = 0; w < poolSize; w += 1) {
+      try {
+        workers.push(new Worker('/exposure-worker.js'));
+      } catch {
+        break;
+      }
+    }
+
+    const processWithWorker = (worker: Worker, pId: string, file: File) =>
+      new Promise<{
+        ok: boolean;
+        width?: number;
+        height?: number;
+        exif?: Photo['exif'];
+        thumbBlob?: Blob | null;
+        dhash?: string;
+        sharpness?: number;
+      }>((resolve) => {
+        const handler = (ev: MessageEvent) => {
+          if (ev.data?.id !== pId) return;
+          worker.removeEventListener('message', handler);
+          resolve(ev.data);
+        };
+        worker.addEventListener('message', handler);
+        worker.postMessage({ id: pId, file });
+      });
+
+    const processMainThread = async (
+      file: File
+    ): Promise<{
+      ok: boolean;
+      width?: number;
+      height?: number;
+      exif?: Photo['exif'];
+      thumbBlob?: Blob | null;
+      dhash?: string;
+      sharpness?: number;
+    }> => {
+      const bitmap = await createImageBitmap(file);
+      const width = bitmap.width;
+      const height = bitmap.height;
+      bitmap.close();
+      return { ok: true, width, height, thumbBlob: null };
+    };
 
     try {
-      for (let i = 0; i < allowed.length; i++) {
-        const file = allowed[i];
-        setImportProgress(`Importing ${i + 1} of ${allowed.length}…`);
-        if (file.size > MAX_FILE_BYTES) {
-          skippedOversize++;
-          continue;
-        }
-        try {
-          const bitmap = await createImageBitmap(file);
-          const width = bitmap.width;
-          const height = bitmap.height;
-          bitmap.close();
-          const pId = makeId();
-          await putPhoto(pId, file);
-          const url = URL.createObjectURL(file);
-          blobUrls.current.set(pId, url);
-          const safeName = uniqueFilename(file.name, existingNames);
-          imported.push({
-            id: pId,
-            name: safeName,
-            src: url,
-            source: 'upload',
-            width,
-            height,
-            size: file.size,
-            rating: 0,
-            picked: false,
-            rejected: false,
-            review: 'pending',
-            caption: safeName.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' '),
-            comment: '',
-          });
-        } catch {
-          skippedCorrupt++;
-        }
-      }
+      let nextIdx = 0;
+      const pendingDb: { id: string; original: Blob; thumb?: Blob | null }[] = [];
+      const pendingPhotos: Photo[] = [];
 
-      if (imported.length) {
-        setPhotos((prev) => [...imported, ...prev]);
-        setActiveId(imported[0].id);
+      const flushChunk = async () => {
+        if (!pendingDb.length) return;
+        const dbBatch = pendingDb.splice(0, pendingDb.length);
+        const uiBatch = pendingPhotos.splice(0, pendingPhotos.length);
+        try {
+          await putPhotoBatch(dbBatch);
+          importedCount += uiBatch.length;
+          setPhotos((prev) => [...uiBatch, ...prev]);
+        } catch (err) {
+          for (const p of uiBatch) {
+            if (p.thumbSrc) {
+              URL.revokeObjectURL(p.thumbSrc);
+              thumbUrls.current.delete(p.id);
+            }
+          }
+          if (isQuotaError(err)) {
+            quotaHit = true;
+            setSaveState('error');
+          } else {
+            skippedCorrupt += uiBatch.length;
+          }
+        }
+      };
+
+      const runSlot = async (worker: Worker | null) => {
+        while (!cancelImportRef.current && !quotaHit) {
+          const i = nextIdx++;
+          if (i >= total) break;
+          const file = allowed[i];
+          if (file.size > MAX_FILE_BYTES) {
+            skippedOversize++;
+            continue;
+          }
+          try {
+            const pId = makeId();
+            const res = worker ? await processWithWorker(worker, pId, file) : await processMainThread(file);
+            if (!res.ok || !res.width || !res.height) {
+              skippedCorrupt++;
+              continue;
+            }
+            const hasThumb = Boolean(res.thumbBlob);
+            let thumbSrc: string | undefined;
+            let src = '';
+            if (res.thumbBlob) {
+              thumbSrc = URL.createObjectURL(res.thumbBlob);
+              thumbUrls.current.set(pId, thumbSrc);
+            } else {
+              src = URL.createObjectURL(file);
+              blobUrls.current.set(pId, src);
+            }
+            const safeName = uniqueFilename(file.name, existingNames);
+            pendingDb.push({ id: pId, original: file, thumb: res.thumbBlob });
+            pendingPhotos.push({
+              id: pId,
+              name: safeName,
+              src,
+              thumbSrc,
+              hasThumb,
+              source: 'upload',
+              width: res.width,
+              height: res.height,
+              size: file.size,
+              rating: 0,
+              picked: false,
+              rejected: false,
+              review: 'pending',
+              caption: safeName.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' '),
+              comment: '',
+              ...(res.exif ? { exif: res.exif } : {}),
+              ...(res.dhash ? { dhash: res.dhash } : {}),
+              ...(typeof res.sharpness === 'number' ? { sharpness: res.sharpness } : {}),
+            });
+            const done = Math.min(total, i + 1);
+            if (pendingDb.length >= 25 || done === total) {
+              await flushChunk();
+            }
+            if (done % 5 === 0 || done === total) {
+              setImportPct(Math.round((done / total) * 100));
+              setImportProgress(`Importing ${done} of ${total}…`);
+            }
+          } catch {
+            skippedCorrupt++;
+          }
+        }
+      };
+
+      await Promise.all(workers.length ? workers.map((w) => runSlot(w)) : [runSlot(null)]);
+      await flushChunk();
+
+      if (importedCount > 0) {
         setFilter('all');
         setMinRating(0);
         setSearch('');
@@ -451,15 +723,83 @@ export function ExposureApp() {
       }
 
       const notes: string[] = [];
-      if (imported.length) notes.push(`${imported.length} photo${imported.length === 1 ? '' : 's'} imported into your local workspace.`);
+      if (quotaHit) {
+        notes.push(
+          `Browser storage is full — stopped after saving ${importedCount} photo${importedCount === 1 ? '' : 's'}. Export originals or back up your session JSON.`
+        );
+      } else if (cancelImportRef.current) {
+        notes.push(`Import canceled after ${importedCount} photo${importedCount === 1 ? '' : 's'}.`);
+      } else if (importedCount) {
+        notes.push(`${importedCount} photo${importedCount === 1 ? '' : 's'} imported into your local workspace.`);
+      }
       if (skippedCorrupt) notes.push(`${skippedCorrupt} file${skippedCorrupt === 1 ? '' : 's'} could not store or decode.`);
       if (skippedOversize) notes.push(`${skippedOversize} skipped (> 24 MB).`);
-      if (skippedUnsupported > 0) notes.push(`${skippedUnsupported} unsupported or over batch limit (40).`);
+      if (skippedUnsupported > 0) notes.push(`${skippedUnsupported} unsupported or over batch limit (${MAX_BATCH}).`);
       setNotice(notes.join(' ') || 'The browser could not store those images. Try JPG, PNG, or WebP files under 24 MB.');
     } finally {
+      workers.forEach((w) => w.terminate());
       setWorking(false);
       setImportProgress('');
+      setImportPct(0);
+      cancelImportRef.current = false;
       if (uploader.current) uploader.current.value = '';
+    }
+  };
+
+  const applyBatch = (changes: Partial<Photo>, label: string) => {
+    if (!batchIds.size) return;
+    pushUndo(photosRef.current);
+    setPhotos((prev) => prev.map((p) => (batchIds.has(p.id) ? { ...p, ...changes } : p)));
+    setNotice(`${label} (${batchIds.size} photo${batchIds.size === 1 ? '' : 's'}).`);
+    announce(`${label} for ${batchIds.size} photos.`);
+  };
+
+  const exportSessionBackup = () => {
+    download(
+      new Blob([buildSessionBackup(photos)], { type: 'application/json;charset=utf-8' }),
+      'exposure-session-backup.json'
+    );
+    if (menuRef.current) menuRef.current.open = false;
+    setNotice('Exported session backup (JSON). Original image files remain in IndexedDB.');
+  };
+
+  const restoreSessionBackup = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const result = parseSessionBackup(await file.text());
+      if (!result.ok) {
+        setNotice(result.error);
+        return;
+      }
+      pushUndo(photosRef.current);
+      const byId = new Map(photosRef.current.map((p) => [p.id, p]));
+      const byNameSize = new Map(photosRef.current.map((p) => [`${p.name.toLowerCase()}:${p.size ?? 0}`, p]));
+      let matched = 0;
+      const updates = new Map<string, Partial<Photo>>();
+      for (const saved of result.photos) {
+        const local = byId.get(saved.id) ?? byNameSize.get(`${saved.name.toLowerCase()}:${saved.size ?? 0}`);
+        if (!local) continue;
+        matched++;
+        updates.set(local.id, {
+          rating: saved.rating,
+          picked: saved.picked,
+          rejected: saved.rejected,
+          inProofing: saved.inProofing,
+          review: saved.review,
+          caption: saved.caption,
+          comment: saved.comment,
+          ...(saved.exif ? { exif: saved.exif } : {}),
+        });
+      }
+      if (updates.size) {
+        setPhotos((prev) => prev.map((p) => (updates.has(p.id) ? { ...p, ...updates.get(p.id) } : p)));
+      }
+      setNotice(`Restored curation metadata for ${matched} matching photo${matched === 1 ? '' : 's'} from backup.`);
+    } catch {
+      setNotice('Could not read that backup JSON file.');
+    } finally {
+      if (sessionRestoreRef.current) sessionRestoreRef.current.value = '';
+      if (menuRef.current) menuRef.current.open = false;
     }
   };
 
@@ -470,13 +810,6 @@ export function ExposureApp() {
       else next.add(pId);
       return next;
     });
-  };
-
-  const applyBatch = (changes: Partial<Photo>, label: string) => {
-    if (!batchIds.size) return;
-    setPhotos((prev) => prev.map((p) => (batchIds.has(p.id) ? { ...p, ...changes } : p)));
-    setNotice(`${label} (${batchIds.size} photo${batchIds.size === 1 ? '' : 's'}).`);
-    announce(`${label} for ${batchIds.size} photos.`);
   };
 
   const removeImported = async () => {
@@ -596,8 +929,34 @@ export function ExposureApp() {
     }
   };
 
-  const comparePhoto = compareMode ? (photos.find((p) => p.id === compareId && p.id !== active?.id) ?? focusPhotos.find((p) => p.id !== active?.id) ?? null) : null;
+  const comparePhotos = useMemo(() => {
+    if (!compareMode || !active) return [] as Photo[];
+    const list: Photo[] = [];
+    for (const id of compareIds) {
+      const found = photos.find((p) => p.id === id);
+      if (found && !list.some((x) => x.id === found.id)) list.push(found);
+    }
+    if (!list.length) list.push(active);
+    for (const p of focusPhotos) {
+      if (list.length >= compareCount) break;
+      if (!list.some((x) => x.id === p.id)) list.push(p);
+    }
+    return list.slice(0, compareCount);
+  }, [compareMode, compareIds, compareCount, active, photos, focusPhotos]);
+
   const activeClientPhoto = proofingPhotos[clientIndex] ?? proofingPhotos[0];
+
+  // Virtual row window for large libraries (500+ photos render only visible rows + overscan)
+  const useVirtual = visible.length > VIRTUAL_THRESHOLD;
+  const gridGap = 16;
+  const vCols = Math.max(1, Math.floor((gridMetrics.width + gridGap) / (thumbSize + gridGap)));
+  const vCardW = (gridMetrics.width - gridGap * (vCols - 1)) / vCols;
+  const vRowH = Math.round(vCardW * 0.78) + 64 + gridGap;
+  const vTotalRows = Math.ceil(visible.length / vCols);
+  const relScrollTop = Math.max(0, gridMetrics.scrollY - gridMetrics.top);
+  const vStartRow = useVirtual ? Math.max(0, Math.floor(relScrollTop / vRowH) - 2) : 0;
+  const vEndRow = useVirtual ? Math.min(vTotalRows, Math.ceil((relScrollTop + gridMetrics.vh) / vRowH) + 2) : vTotalRows;
+  const vItems = useVirtual ? visible.slice(vStartRow * vCols, vEndRow * vCols) : visible;
 
   const statusBadge = (p: Photo) => {
     const bits: string[] = [];
@@ -662,6 +1021,14 @@ export function ExposureApp() {
         aria-label="Import photos"
         onChange={(e) => void doImport(e.target.files)}
       />
+      <input
+        className="sr-only"
+        type="file"
+        ref={sessionRestoreRef}
+        accept="application/json,.json"
+        aria-label="Restore session backup JSON"
+        onChange={(e) => void restoreSessionBackup(e.target.files?.[0])}
+      />
 
       {dropActive && (
         <div className="xp-drop-overlay" aria-hidden="true">
@@ -695,6 +1062,15 @@ export function ExposureApp() {
           <summary>More</summary>
           <div>
             <button onClick={exportCsv}>Download review notes (CSV)</button>
+            <button onClick={exportSessionBackup}>Back up session (JSON)</button>
+            <button
+              onClick={() => {
+                if (menuRef.current) menuRef.current.open = false;
+                sessionRestoreRef.current?.click();
+              }}
+            >
+              Restore session (JSON)
+            </button>
             <button onClick={() => void resetSession()} disabled={working}>
               Restore sample collection
             </button>
@@ -710,6 +1086,27 @@ export function ExposureApp() {
         </details>
       </nav>
 
+      {working && importProgress && (
+        <div
+          className="xp-import-progress"
+          role="progressbar"
+          aria-label={importProgress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={importPct}
+        >
+          <div className="xp-import-head">
+            <strong>{importProgress}</strong>
+            <span>{importPct}%</span>
+            <button type="button" onClick={() => { cancelImportRef.current = true; }}>
+              Cancel
+            </button>
+          </div>
+          <div className="xp-import-track">
+            <div className="xp-import-fill" style={{ width: `${importPct}%` }} />
+          </div>
+        </div>
+      )}
       {notice && (
         <div className="xp-status" role="status">
           <span>{notice}</span>
@@ -737,7 +1134,9 @@ export function ExposureApp() {
                   ['rejected', 'Rejected'],
                   ['approved', 'Approved'],
                   ['changes', 'Revisions'],
-                ] as const
+                  ...(counts.duplicates > 0 ? [['duplicates', `Duplicates (${counts.duplicates})`] as const] : []),
+                  ...(counts.blurry > 0 ? [['blurry', `Soft focus? (${counts.blurry})`] as const] : []),
+                ] as readonly (readonly [Filter, string])[]
               ).map(([value, label]) => (
                 <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>
                   {label}
@@ -745,6 +1144,9 @@ export function ExposureApp() {
               ))}
             </div>
             <div className="xp-toolbar-right">
+              <button disabled={!undoStack.length} onClick={undoAction} title="Undo last change (Z)">
+                Undo
+              </button>
               <button
                 aria-pressed={batchMode}
                 onClick={() => {
@@ -877,77 +1279,212 @@ export function ExposureApp() {
           </details>
 
           {visible.length ? (
-            <div className="xp-grid" style={{ '--thumb-size': `${thumbSize}px` } as React.CSSProperties}>
-              {visible.map((p, i) => {
-                const isMarked = batchIds.has(p.id);
-                const badge = statusBadge(p);
-                const isBroken = brokenIds.has(p.id);
-                return (
-                  <article
-                    className={`xp-photo ${p.picked ? 'is-selected' : ''} ${p.rejected ? 'is-rejected' : ''} ${isMarked ? 'is-batch-marked' : ''}`}
-                    key={p.id}
+            <>
+              {(filter === 'duplicates' || filter === 'blurry') && (
+                <p className="xp-suggest-banner" role="status">
+                  {filter === 'duplicates'
+                    ? 'Suggest only — groups near-duplicate visual hashes and EXIF bursts (≤ 3s apart). Nothing is auto-deleted or rejected.'
+                    : 'Suggest only — flags lower Laplacian edge sharpness frames for manual review. Shallow depth of field or soft light can also score lower.'}
+                </p>
+              )}
+              <div ref={gridContainerRef} className={useVirtual ? 'xp-virtual-host' : undefined}>
+                {useVirtual ? (
+                  <div
+                    className="xp-virtual-spacer"
+                    style={{ height: `${vTotalRows * vRowH}px` }}
+                    data-virtual-total={visible.length}
+                    data-virtual-rendered={vItems.length}
                   >
-                    {batchMode && (
-                      <label className="xp-batch-check">
-                        <input
-                          type="checkbox"
-                          checked={isMarked}
-                          onChange={() => toggleBatchId(p.id)}
-                          aria-label={`Mark ${p.name} for batch action`}
-                        />
-                      </label>
-                    )}
-                    <button
-                      className="xp-photo-open"
-                      onClick={() => {
-                        if (batchMode) {
-                          toggleBatchId(p.id);
-                          return;
-                        }
-                        setReviewSelected(false);
-                        setCompareMode(false);
-                        setActiveId(p.id);
-                        setZoom(1);
-                        setMode('review');
+                    <div
+                      className="xp-grid xp-grid-virtual"
+                      style={{
+                        transform: `translateY(${vStartRow * vRowH}px)`,
+                        gridTemplateColumns: `repeat(${vCols}, minmax(0, 1fr))`,
+                        gap: `${gridGap}px`,
                       }}
-                      aria-label={`Review ${p.name}`}
                     >
-                      {isBroken ? (
-                        <div className="xp-broken">
-                          <span>Image unavailable</span>
-                          <small>Original missing locally</small>
-                        </div>
-                      ) : (
-                        <Image
-                          src={p.src}
-                          width={p.width ?? 1400}
-                          height={p.height ?? 933}
-                          alt={p.caption || p.name}
-                          sizes="(max-width: 1199px) 50vw, 33vw"
-                          priority={i < 2}
-                          style={{ objectFit: fit }}
-                          onError={() => markBroken(p.id)}
-                        />
-                      )}
-                    </button>
-                    <div className="xp-photo-caption">
-                      <span>
-                        {p.name}
-                        {badge && <small>{badge}</small>}
-                      </span>
-                      <button
-                        className="xp-favorite"
-                        aria-label={`Favorite ${p.name}`}
-                        aria-pressed={p.picked}
-                        onClick={() => togglePick(p)}
-                      >
-                        {p.picked ? '♥' : '♡'}
-                      </button>
+                      {vItems.map((p) => {
+                        const isMarked = batchIds.has(p.id);
+                        const badge = statusBadge(p);
+                        const isBroken = brokenIds.has(p.id);
+                        const dupGroup = analysis.groupByPhotoId.get(p.id);
+                        const blurFlag = analysis.blurFlags.get(p.id);
+                        const displaySrc = p.thumbSrc || p.src;
+                        return (
+                          <article
+                            className={`xp-photo xp-photo-virtual ${p.picked ? 'is-selected' : ''} ${p.rejected ? 'is-rejected' : ''} ${isMarked ? 'is-batch-marked' : ''}`}
+                            key={p.id}
+                            style={{ height: `${vRowH - gridGap}px` }}
+                          >
+                            {batchMode && (
+                              <label className="xp-batch-check">
+                                <input
+                                  type="checkbox"
+                                  checked={isMarked}
+                                  onChange={() => toggleBatchId(p.id)}
+                                  aria-label={`Mark ${p.name} for batch action`}
+                                />
+                              </label>
+                            )}
+                            <button
+                              className="xp-photo-open"
+                              onClick={() => {
+                                if (batchMode) {
+                                  toggleBatchId(p.id);
+                                  return;
+                                }
+                                setReviewSelected(false);
+                                setCompareMode(false);
+                                setActiveId(p.id);
+                                setZoom(1);
+                                setMode('review');
+                              }}
+                              aria-label={`Review ${p.name}`}
+                            >
+                              {isBroken || !displaySrc ? (
+                                <div className="xp-broken">
+                                  <span>Image unavailable</span>
+                                  <small>Original missing locally</small>
+                                </div>
+                              ) : (
+                                <img
+                                  src={displaySrc}
+                                  width={p.width ?? 400}
+                                  height={p.height ?? 300}
+                                  alt={p.caption || p.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  style={{ objectFit: fit }}
+                                  onError={() => markBroken(p.id)}
+                                />
+                              )}
+                              {(dupGroup || blurFlag) && (
+                                <span className="xp-flag-row">
+                                  {dupGroup && (
+                                    <em className="xp-flag-pill" title={dupGroup.reason}>
+                                      {dupGroup.kind === 'burst' ? 'Burst' : 'Similar'}
+                                    </em>
+                                  )}
+                                  {blurFlag && (
+                                    <em className="xp-flag-pill xp-flag-blur" title={blurFlag.reason}>
+                                      Soft?
+                                    </em>
+                                  )}
+                                </span>
+                              )}
+                            </button>
+                            <div className="xp-photo-caption">
+                              <span>
+                                {p.name}
+                                {badge && <small>{badge}</small>}
+                              </span>
+                              <button
+                                className="xp-favorite"
+                                aria-label={`Favorite ${p.name}`}
+                                aria-pressed={p.picked}
+                                onClick={() => togglePick(p)}
+                              >
+                                {p.picked ? '♥' : '♡'}
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })}
                     </div>
-                  </article>
-                );
-              })}
-            </div>
+                  </div>
+                ) : (
+                  <div className="xp-grid" style={{ '--thumb-size': `${thumbSize}px` } as React.CSSProperties}>
+                    {visible.map((p, i) => {
+                      const isMarked = batchIds.has(p.id);
+                      const badge = statusBadge(p);
+                      const isBroken = brokenIds.has(p.id);
+                      const dupGroup = analysis.groupByPhotoId.get(p.id);
+                      const blurFlag = analysis.blurFlags.get(p.id);
+                      const displaySrc = p.thumbSrc || p.src;
+                      return (
+                        <article
+                          className={`xp-photo ${p.picked ? 'is-selected' : ''} ${p.rejected ? 'is-rejected' : ''} ${isMarked ? 'is-batch-marked' : ''}`}
+                          key={p.id}
+                        >
+                          {batchMode && (
+                            <label className="xp-batch-check">
+                              <input
+                                type="checkbox"
+                                checked={isMarked}
+                                onChange={() => toggleBatchId(p.id)}
+                                aria-label={`Mark ${p.name} for batch action`}
+                              />
+                            </label>
+                          )}
+                          <button
+                            className="xp-photo-open"
+                            onClick={() => {
+                              if (batchMode) {
+                                toggleBatchId(p.id);
+                                return;
+                              }
+                              setReviewSelected(false);
+                              setCompareMode(false);
+                              setActiveId(p.id);
+                              setZoom(1);
+                              setMode('review');
+                            }}
+                            aria-label={`Review ${p.name}`}
+                          >
+                            {isBroken || !displaySrc ? (
+                              <div className="xp-broken">
+                                <span>Image unavailable</span>
+                                <small>Original missing locally</small>
+                              </div>
+                            ) : (
+                              <Image
+                                src={displaySrc}
+                                width={p.width ?? 1400}
+                                height={p.height ?? 933}
+                                alt={p.caption || p.name}
+                                sizes="(max-width: 1199px) 50vw, 33vw"
+                                priority={i < 2}
+                                style={{ objectFit: fit }}
+                                unoptimized={displaySrc.startsWith('blob:')}
+                                onError={() => markBroken(p.id)}
+                              />
+                            )}
+                            {(dupGroup || blurFlag) && (
+                              <span className="xp-flag-row">
+                                {dupGroup && (
+                                  <em className="xp-flag-pill" title={dupGroup.reason}>
+                                    {dupGroup.kind === 'burst' ? 'Burst' : 'Similar'}
+                                  </em>
+                                )}
+                                {blurFlag && (
+                                  <em className="xp-flag-pill xp-flag-blur" title={blurFlag.reason}>
+                                    Soft?
+                                  </em>
+                                )}
+                              </span>
+                            )}
+                          </button>
+                          <div className="xp-photo-caption">
+                            <span>
+                              {p.name}
+                              {badge && <small>{badge}</small>}
+                            </span>
+                            <button
+                              className="xp-favorite"
+                              aria-label={`Favorite ${p.name}`}
+                              aria-pressed={p.picked}
+                              onClick={() => togglePick(p)}
+                            >
+                              {p.picked ? '♥' : '♡'}
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
           ) : (
             <div className="product-empty">
               <h2>No matching photos</h2>
@@ -1016,7 +1553,7 @@ export function ExposureApp() {
             <div className="xp-client-view">
               <div className="xp-client-stage">
                 <img
-                  src={activeClientPhoto.src}
+                  src={activeClientPhoto.src || activeClientPhoto.thumbSrc || ''}
                   alt={activeClientPhoto.caption || activeClientPhoto.name}
                   style={{ objectFit: 'contain' }}
                 />
@@ -1086,7 +1623,7 @@ export function ExposureApp() {
             <div className="xp-proof-list">
               {proofingPhotos.map((p) => (
                 <article className="xp-proof-row" key={p.id}>
-                  <img src={p.src} width={p.width} height={p.height} alt={p.caption} />
+                  <img src={p.thumbSrc || p.src} width={p.width} height={p.height} alt={p.caption} />
                   <div>
                     <div className="xp-proof-head">
                       <strong>{p.name}</strong>
@@ -1177,7 +1714,7 @@ export function ExposureApp() {
                   .filter((p) => p.picked)
                   .map((p) => (
                     <article className="xp-photo" key={p.id}>
-                      <img src={p.src} width={p.width} height={p.height} alt={p.caption} loading="lazy" />
+                      <img src={p.thumbSrc || p.src} width={p.width} height={p.height} alt={p.caption} loading="lazy" />
                       <div className="xp-photo-caption">
                         <span>
                           {p.name}
@@ -1215,7 +1752,7 @@ export function ExposureApp() {
                   .filter((p) => p.picked)
                   .map((p) => (
                     <article className="xp-proof-row" key={p.id}>
-                      <img src={p.src} width={p.width} height={p.height} alt={p.caption} />
+                      <img src={p.thumbSrc || p.src} width={p.width} height={p.height} alt={p.caption} />
                       <div>
                         <strong>{p.name}</strong>
                         <div className="xp-proof-actions">
@@ -1287,15 +1824,21 @@ export function ExposureApp() {
                 aria-pressed={compareMode}
                 disabled={focusPhotos.length < 2}
                 onClick={() => {
-                  const next = !compareMode;
-                  setCompareMode(next);
-                  if (next && !compareId) {
-                    const other = focusPhotos.find((p) => p.id !== active.id);
-                    setCompareId(other?.id ?? null);
-                  }
+                  if (compareMode) setCompareMode(false);
+                  else openCompareMode();
                 }}
               >
                 Compare
+              </button>
+              <button
+                aria-pressed={autoAdvance}
+                onClick={() => setAutoAdvance((v) => !v)}
+                title="Auto-advance after rating, pick, or reject (A)"
+              >
+                Auto-advance
+              </button>
+              <button disabled={!undoStack.length} onClick={undoAction} title="Undo (Z)">
+                Undo
               </button>
               <button aria-pressed={shortcutsOpen} onClick={() => setShortcutsOpen((v) => !v)} aria-label="Keyboard shortcuts">
                 ?
@@ -1307,7 +1850,7 @@ export function ExposureApp() {
           </div>
 
           <div
-            className={`xp-review-image ${compareMode && comparePhoto ? 'is-comparing' : ''}`}
+            className={`xp-review-image ${compareMode && comparePhotos.length >= 2 ? 'is-comparing' : ''}`}
             onTouchStart={(e) => {
               touchX.current = e.touches[0].clientX;
             }}
@@ -1318,43 +1861,123 @@ export function ExposureApp() {
               }
             }}
           >
-            {compareMode && comparePhoto ? (
-              <div className="xp-compare-grid">
-                <div className="xp-compare-pane">
-                  <img src={active.src} alt={active.caption || active.name} />
-                  <div className="xp-compare-bar">
-                    <span>{active.name}</span>
-                    <button aria-pressed={active.picked} onClick={() => togglePick(active)}>
-                      {active.picked ? '♥ Picked' : '♡ Pick'}
-                    </button>
+            {compareMode && comparePhotos.length >= 2 ? (
+              <div className="xp-compare-wrap">
+                <div className="xp-compare-sync-bar" role="region" aria-label="Synced compare controls">
+                  <div className="xp-compare-counts" role="group" aria-label="Compare pane count">
+                    <span>Compare:</span>
+                    {([2, 3, 4] as const).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        disabled={focusPhotos.length < n}
+                        aria-pressed={compareCount === n}
+                        onClick={() => openCompareMode(n)}
+                      >
+                        {n}
+                      </button>
+                    ))}
                   </div>
+                  <label className="xp-compare-zoom">
+                    Synced zoom ({compareZoom.toFixed(1)}×)
+                    <input
+                      type="range"
+                      min="1"
+                      max="4"
+                      step="0.25"
+                      value={compareZoom}
+                      onChange={(e) => {
+                        const z = Number(e.target.value);
+                        setCompareZoom(z);
+                        if (z === 1) setComparePan({ x: 0, y: 0 });
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCompareZoom(1);
+                      setComparePan({ x: 0, y: 0 });
+                    }}
+                  >
+                    Reset view
+                  </button>
                 </div>
-                <div className="xp-compare-pane">
-                  <img src={comparePhoto.src} alt={comparePhoto.caption || comparePhoto.name} />
-                  <div className="xp-compare-bar">
-                    <select
-                      aria-label="Choose comparison photo"
-                      value={comparePhoto.id}
-                      onChange={(e) => setCompareId(e.target.value)}
-                    >
-                      {focusPhotos
-                        .filter((p) => p.id !== active.id)
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                    </select>
-                    <button aria-pressed={comparePhoto.picked} onClick={() => togglePick(comparePhoto)}>
-                      {comparePhoto.picked ? '♥ Picked' : '♡ Pick'}
-                    </button>
-                  </div>
+                <div
+                  className={`xp-compare-grid xp-compare-${comparePhotos.length}`}
+                  onWheel={(e) => {
+                    if (!e.ctrlKey && !e.metaKey && compareZoom === 1) return;
+                    e.preventDefault();
+                    setCompareZoom((z) => Math.max(1, Math.min(4, Number((z + (e.deltaY < 0 ? 0.25 : -0.25)).toFixed(2)))));
+                  }}
+                >
+                  {comparePhotos.map((cp, paneIdx) => (
+                    <div className="xp-compare-pane" key={`${paneIdx}-${cp.id}`}>
+                      <div
+                        className="xp-compare-viewport"
+                        style={{ cursor: compareZoom > 1 ? 'grab' : 'default', touchAction: compareZoom > 1 ? 'none' : 'auto' }}
+                        onPointerDown={(e) => {
+                          if (compareZoom <= 1) return;
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          panDragRef.current = { x: e.clientX, y: e.clientY, ox: comparePan.x, oy: comparePan.y };
+                        }}
+                        onPointerMove={(e) => {
+                          const pd = panDragRef.current;
+                          if (!pd) return;
+                          setComparePan({
+                            x: pd.ox + (e.clientX - pd.x),
+                            y: pd.oy + (e.clientY - pd.y),
+                          });
+                        }}
+                        onPointerUp={() => {
+                          panDragRef.current = null;
+                        }}
+                        onPointerCancel={() => {
+                          panDragRef.current = null;
+                        }}
+                      >
+                        <img
+                          src={cp.src || cp.thumbSrc || ''}
+                          alt={cp.caption || cp.name}
+                          draggable={false}
+                          style={{
+                            transform: `translate(${comparePan.x}px, ${comparePan.y}px) scale(${compareZoom})`,
+                            transformOrigin: 'center center',
+                          }}
+                        />
+                      </div>
+                      <div className="xp-compare-bar">
+                        <select
+                          aria-label={`Choose comparison photo ${paneIdx + 1}`}
+                          value={cp.id}
+                          onChange={(e) => {
+                            const nextId = e.target.value;
+                            setCompareIds((prev) => {
+                              const copy = [...comparePhotos.map((x) => x.id)];
+                              copy[paneIdx] = nextId;
+                              return copy;
+                            });
+                            if (paneIdx === 0) setActiveId(nextId);
+                          }}
+                        >
+                          {focusPhotos.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button aria-pressed={cp.picked} onClick={() => togglePick(cp)}>
+                          {cp.picked ? '♥ Picked' : '♡ Pick'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             ) : (
               <div className="xp-zoom-surface">
                 <img
-                  src={active.src}
+                  src={active.src || active.thumbSrc || ''}
                   alt={active.caption || active.name}
                   style={{ transform: `scale(${zoom})` }}
                   onError={() => markBroken(active.id)}
@@ -1422,7 +2045,7 @@ export function ExposureApp() {
                     setZoom(1);
                   }}
                 >
-                  <img src={p.src} width={p.width} height={p.height} alt="" />
+                  <img src={p.thumbSrc || p.src} width={p.width} height={p.height} alt="" />
                   {(p.picked || p.rejected || p.rating > 0) && (
                     <span className="xp-film-badge" aria-hidden="true">
                       {p.rejected ? '✕' : p.picked ? '♥' : `★${p.rating}`}
@@ -1437,12 +2060,15 @@ export function ExposureApp() {
             <div className="xp-info xp-shortcuts" role="region" aria-label="Keyboard shortcuts">
               <strong>Keyboard shortcuts</strong>
               <dl>
-                <div><dt>← / →</dt><dd>Previous / next photo</dd></div>
+                <div><dt>← / → / J / K</dt><dd>Previous / next photo</dd></div>
+                <div><dt>Space</dt><dd>Advance to next photo</dd></div>
                 <div><dt>1 – 5</dt><dd>Assign star rating</dd></div>
                 <div><dt>0</dt><dd>Clear star rating</dd></div>
                 <div><dt>P / F</dt><dd>Pick or unpick favorite</dd></div>
                 <div><dt>X</dt><dd>Reject or restore</dd></div>
-                <div><dt>C</dt><dd>Toggle side-by-side compare</dd></div>
+                <div><dt>A</dt><dd>Toggle auto-advance</dd></div>
+                <div><dt>Z / U / Ctrl+Z</dt><dd>Undo last action</dd></div>
+                <div><dt>C</dt><dd>Toggle 2–4 synced compare</dd></div>
                 <div><dt>?</dt><dd>Show / hide shortcuts</dd></div>
                 <div><dt>Esc</dt><dd>Close panel or reviewer</dd></div>
               </dl>
@@ -1466,9 +2092,40 @@ export function ExposureApp() {
                 {active.size && (
                   <div><dt>File size</dt><dd>{formatBytes(active.size)}</dd></div>
                 )}
+                {active.exif?.captureTime && (
+                  <div><dt>Captured</dt><dd>{active.exif.captureTime}</dd></div>
+                )}
+                {active.exif?.camera && (
+                  <div><dt>Camera</dt><dd>{active.exif.camera}</dd></div>
+                )}
+                {active.exif?.lens && (
+                  <div><dt>Lens</dt><dd>{active.exif.lens}</dd></div>
+                )}
+                {active.exif?.shutter && (
+                  <div><dt>Shutter</dt><dd>{active.exif.shutter}</dd></div>
+                )}
+                {active.exif?.aperture && (
+                  <div><dt>Aperture</dt><dd>{active.exif.aperture}</dd></div>
+                )}
+                {active.exif?.iso && (
+                  <div><dt>ISO</dt><dd>{active.exif.iso}</dd></div>
+                )}
+                {typeof active.sharpness === 'number' && (
+                  <div><dt>Sharpness</dt><dd>{Math.round(active.sharpness)}</dd></div>
+                )}
                 <div><dt>Proofing</dt><dd>{isInProofing(active) ? 'Included' : 'Not included'}</dd></div>
                 <div><dt>Client decision</dt><dd>{active.review === 'approved' ? 'Approved' : active.review === 'revisions' ? 'Revision requested' : 'Pending'}</dd></div>
               </dl>
+              {analysis.groupByPhotoId.get(active.id) && (
+                <p className="xp-info-flag">
+                  <strong>Group note:</strong> {analysis.groupByPhotoId.get(active.id)!.reason}
+                </p>
+              )}
+              {analysis.blurFlags.get(active.id) && (
+                <p className="xp-info-flag">
+                  <strong>Sharpness note:</strong> {analysis.blurFlags.get(active.id)!.reason}
+                </p>
+              )}
               <button onClick={() => toggleProofing(active)}>
                 {isInProofing(active) ? 'Remove from proofing' : 'Add to proofing'}
               </button>
